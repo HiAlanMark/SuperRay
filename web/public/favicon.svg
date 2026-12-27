@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="256" y2="256" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#0b1736"/>
+      <stop offset="0.55" stop-color="#071024"/>
+      <stop offset="1" stop-color="#061f4a"/>
+    </linearGradient>
+    <linearGradient id="ray" x1="460.988" y1="196.276" x2="595.62" y2="-43.467" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#066ff0"/>
+      <stop offset="0.55" stop-color="#279dff"/>
+      <stop offset="1" stop-color="#00e9e9"/>
+    </linearGradient>
+  </defs>
+  <rect width="256" height="256" rx="58" fill="url(#bg)"/>
+  <rect x="2" y="2" width="252" height="252" rx="56" fill="none" stroke="rgba(120,195,255,0.28)" stroke-width="4"/>
+  <g transform="translate(29 44) scale(0.78)">
+    <path transform="translate(-451.9 -8.16)" d="M452.12,186.36l-.22-1.62c108.89-87.83,123.28-108.02,121.42-176.58,34.99,43.16,47.39,49.08,132.23,10.74-72.89,71.59-76.93,88.95-73.1,153.83-38.58-43.34-58.94-39.16-177.91,31.08l-.06-.46,174.07-130.8-176.43,113.79Z" fill="url(#ray)"/>
+  </g>
+</svg>

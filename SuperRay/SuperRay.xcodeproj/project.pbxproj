@@ -1,0 +1,841 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 70;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		AA0000000000000000000101 /* SuperRayConstants.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000001 /* SuperRayConstants.swift */; };
+		AA0000000000000000000102 /* SuperRayConstants.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000001 /* SuperRayConstants.swift */; };
+		AA0000000000000000000103 /* SuperRayConstants.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000001 /* SuperRayConstants.swift */; };
+		AA0000000000000000000104 /* SharedWidgetState.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000002 /* SharedWidgetState.swift */; };
+		AA0000000000000000000105 /* SharedWidgetState.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000002 /* SharedWidgetState.swift */; };
+		AA0000000000000000000106 /* SharedWidgetState.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000002 /* SharedWidgetState.swift */; };
+		AA0000000000000000000107 /* LibXrayBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000003 /* LibXrayBridge.swift */; };
+		AA0000000000000000000108 /* LibXrayBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000003 /* LibXrayBridge.swift */; };
+		AA0000000000000000000109 /* TunnelRuntimeModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000004 /* TunnelRuntimeModels.swift */; };
+		AA000000000000000000010A /* TunnelRuntimeModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000004 /* TunnelRuntimeModels.swift */; };
+		AA000000000000000000010B /* MultiEngineRuntimes.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000005 /* MultiEngineRuntimes.swift */; };
+		AA000000000000000000010C /* MultiEngineRuntimes.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000005 /* MultiEngineRuntimes.swift */; };
+		AA0000000000000000000201 /* LibXray.xcframework in Frameworks */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000010 /* LibXray.xcframework */; };
+		AA0000000000000000000202 /* LibXray.xcframework in Frameworks */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000010 /* LibXray.xcframework */; };
+		AA0000000000000000000203 /* NetworkExtension.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000011 /* NetworkExtension.framework */; };
+		AA0000000000000000000204 /* NetworkExtension.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000011 /* NetworkExtension.framework */; };
+		AA0000000000000000000205 /* libresolv.tbd in Frameworks */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000012 /* libresolv.tbd */; };
+		AA0000000000000000000206 /* libresolv.tbd in Frameworks */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000012 /* libresolv.tbd */; };
+		AA0000000000000000000207 /* WidgetKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000013 /* WidgetKit.framework */; };
+		AA0000000000000000000208 /* WidgetKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000013 /* WidgetKit.framework */; };
+		AA0000000000000000000209 /* SwiftUI.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000014 /* SwiftUI.framework */; };
+		AA0000000000000000000211 /* tor-nolzma.xcframework in Frameworks */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000015 /* tor-nolzma.xcframework */; };
+		AA0000000000000000000212 /* tor-nolzma.xcframework in Frameworks */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000015 /* tor-nolzma.xcframework */; };
+		AA0000000000000000000215 /* SuperExtraCore.xcframework in Frameworks */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000017 /* SuperExtraCore.xcframework */; };
+		AA0000000000000000000216 /* SuperExtraCore.xcframework in Frameworks */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000017 /* SuperExtraCore.xcframework */; };
+		AA0000000000000000000218 /* SuperExtraCore.xcframework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000017 /* SuperExtraCore.xcframework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
+		AA0000000000000000000301 /* AppIcon.icon in Resources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000021 /* AppIcon.icon */; };
+		AA0000000000000000000302 /* SuperRayBlue.icon in Resources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000022 /* SuperRayBlue.icon */; platformFilter = ios; };
+		AA0000000000000000000303 /* AppIconLight.icon in Resources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000023 /* AppIconLight.icon */; platformFilter = ios; };
+		AA0000000000000000000304 /* AppIconDark.icon in Resources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000024 /* AppIconDark.icon */; platformFilter = ios; };
+		AA0000000000000000000306 /* geoip.dat in Resources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000026 /* geoip.dat */; };
+		AA0000000000000000000307 /* geosite.dat in Resources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000027 /* geosite.dat */; };
+		AA0000000000000000000401 /* SuperRayTunnel.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000032 /* SuperRayTunnel.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		AA0000000000000000000402 /* SuperRayWidget.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000033 /* SuperRayWidget.appex */; platformFilter = ios; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		AA0000000000000000000501 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = AA0000000000000000000999 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = AA0000000000000000000702;
+			remoteInfo = SuperRayTunnel;
+		};
+		AA0000000000000000000502 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = AA0000000000000000000999 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = AA0000000000000000000703;
+			remoteInfo = SuperRayWidget;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		AA0000000000000000000601 /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				AA0000000000000000000401 /* SuperRayTunnel.appex in Embed Foundation Extensions */,
+				AA0000000000000000000402 /* SuperRayWidget.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		AA0000000000000000000602 /* Embed Frameworks */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 10;
+			files = (
+				AA0000000000000000000218 /* SuperExtraCore.xcframework in Embed Frameworks */,
+			);
+			name = "Embed Frameworks";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
+/* Begin PBXFileReference section */
+		AA0000000000000000000001 /* SuperRayConstants.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SuperRayConstants.swift; sourceTree = "<group>"; };
+		AA0000000000000000000002 /* SharedWidgetState.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SharedWidgetState.swift; sourceTree = "<group>"; };
+		AA0000000000000000000003 /* LibXrayBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibXrayBridge.swift; sourceTree = "<group>"; };
+		AA0000000000000000000004 /* TunnelRuntimeModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TunnelRuntimeModels.swift; sourceTree = "<group>"; };
+		AA0000000000000000000005 /* MultiEngineRuntimes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MultiEngineRuntimes.swift; sourceTree = "<group>"; };
+		AA0000000000000000000010 /* LibXray.xcframework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcframework; name = LibXray.xcframework; path = Frameworks/LibXray.xcframework; sourceTree = "<group>"; };
+		AA0000000000000000000011 /* NetworkExtension.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = NetworkExtension.framework; path = System/Library/Frameworks/NetworkExtension.framework; sourceTree = SDKROOT; };
+		AA0000000000000000000012 /* libresolv.tbd */ = {isa = PBXFileReference; lastKnownFileType = "sourcecode.text-based-dylib-definition"; name = libresolv.tbd; path = usr/lib/libresolv.tbd; sourceTree = SDKROOT; };
+		AA0000000000000000000013 /* WidgetKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = WidgetKit.framework; path = System/Library/Frameworks/WidgetKit.framework; sourceTree = SDKROOT; };
+		AA0000000000000000000014 /* SwiftUI.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = SwiftUI.framework; path = System/Library/Frameworks/SwiftUI.framework; sourceTree = SDKROOT; };
+		AA0000000000000000000015 /* tor-nolzma.xcframework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcframework; name = "tor-nolzma.xcframework"; path = "Frameworks/tor-nolzma.xcframework"; sourceTree = "<group>"; };
+		AA0000000000000000000017 /* SuperExtraCore.xcframework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcframework; name = SuperExtraCore.xcframework; path = Frameworks/SuperExtraCore.xcframework; sourceTree = "<group>"; };
+		AA0000000000000000000021 /* AppIcon.icon */ = {isa = PBXFileReference; lastKnownFileType = folder.iconcomposer.icon; name = AppIcon.icon; path = Resources/AppIcons/AppIcon.icon; sourceTree = SOURCE_ROOT; };
+		AA0000000000000000000022 /* SuperRayBlue.icon */ = {isa = PBXFileReference; lastKnownFileType = folder.iconcomposer.icon; name = SuperRayBlue.icon; path = Resources/AppIcons/SuperRayBlue.icon; sourceTree = SOURCE_ROOT; };
+		AA0000000000000000000023 /* AppIconLight.icon */ = {isa = PBXFileReference; lastKnownFileType = folder.iconcomposer.icon; name = AppIconLight.icon; path = Resources/AppIcons/AppIconLight.icon; sourceTree = SOURCE_ROOT; };
+		AA0000000000000000000024 /* AppIconDark.icon */ = {isa = PBXFileReference; lastKnownFileType = folder.iconcomposer.icon; name = AppIconDark.icon; path = Resources/AppIcons/AppIconDark.icon; sourceTree = SOURCE_ROOT; };
+		AA0000000000000000000026 /* geoip.dat */ = {isa = PBXFileReference; lastKnownFileType = file; name = geoip.dat; path = Resources/Geodata/geoip.dat; sourceTree = SOURCE_ROOT; };
+		AA0000000000000000000027 /* geosite.dat */ = {isa = PBXFileReference; lastKnownFileType = file; name = geosite.dat; path = Resources/Geodata/geosite.dat; sourceTree = SOURCE_ROOT; };
+		AA0000000000000000000031 /* SuperRay.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = SuperRay.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		AA0000000000000000000032 /* SuperRayTunnel.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = SuperRayTunnel.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		AA0000000000000000000033 /* SuperRayWidget.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = SuperRayWidget.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+/* End PBXFileReference section */
+
+/* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
+		AA0000000000000000000611 /* PBXFileSystemSynchronizedBuildFileExceptionSet */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				"Info-macOS.plist",
+				Info.plist,
+			);
+			target = AA0000000000000000000701 /* SuperRay */;
+		};
+		AA0000000000000000000612 /* PBXFileSystemSynchronizedBuildFileExceptionSet */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Info.plist,
+			);
+			target = AA0000000000000000000702 /* SuperRayTunnel */;
+		};
+		AA0000000000000000000613 /* PBXFileSystemSynchronizedBuildFileExceptionSet */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Info.plist,
+			);
+			target = AA0000000000000000000703 /* SuperRayWidget */;
+		};
+/* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
+
+/* Begin PBXFileSystemSynchronizedRootGroup section */
+		AA0000000000000000000621 /* App */ = {isa = PBXFileSystemSynchronizedRootGroup; exceptions = (AA0000000000000000000611 /* PBXFileSystemSynchronizedBuildFileExceptionSet */, ); explicitFileTypes = {}; explicitFolders = (); path = App; sourceTree = "<group>"; };
+		AA0000000000000000000622 /* Tunnel */ = {isa = PBXFileSystemSynchronizedRootGroup; exceptions = (AA0000000000000000000612 /* PBXFileSystemSynchronizedBuildFileExceptionSet */, ); explicitFileTypes = {}; explicitFolders = (); path = Tunnel; sourceTree = "<group>"; };
+		AA0000000000000000000623 /* Widget */ = {isa = PBXFileSystemSynchronizedRootGroup; exceptions = (AA0000000000000000000613 /* PBXFileSystemSynchronizedBuildFileExceptionSet */, ); explicitFileTypes = {}; explicitFolders = (); path = Widget; sourceTree = "<group>"; };
+/* End PBXFileSystemSynchronizedRootGroup section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		AA0000000000000000000631 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				AA0000000000000000000201 /* LibXray.xcframework in Frameworks */,
+				AA0000000000000000000211 /* tor-nolzma.xcframework in Frameworks */,
+				AA0000000000000000000215 /* SuperExtraCore.xcframework in Frameworks */,
+				AA0000000000000000000203 /* NetworkExtension.framework in Frameworks */,
+				AA0000000000000000000207 /* WidgetKit.framework in Frameworks */,
+				AA0000000000000000000205 /* libresolv.tbd in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		AA0000000000000000000632 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				AA0000000000000000000202 /* LibXray.xcframework in Frameworks */,
+				AA0000000000000000000212 /* tor-nolzma.xcframework in Frameworks */,
+				AA0000000000000000000216 /* SuperExtraCore.xcframework in Frameworks */,
+				AA0000000000000000000204 /* NetworkExtension.framework in Frameworks */,
+				AA0000000000000000000206 /* libresolv.tbd in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		AA0000000000000000000633 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				AA0000000000000000000209 /* SwiftUI.framework in Frameworks */,
+				AA0000000000000000000208 /* WidgetKit.framework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		AA0000000000000000000640 = {
+			isa = PBXGroup;
+			children = (
+				AA0000000000000000000621 /* App */,
+				AA0000000000000000000641 /* Shared */,
+				AA0000000000000000000642 /* CoreEngine */,
+				AA0000000000000000000622 /* Tunnel */,
+				AA0000000000000000000623 /* Widget */,
+				AA0000000000000000000643 /* Resources */,
+				AA0000000000000000000644 /* Frameworks */,
+				AA0000000000000000000645 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		AA0000000000000000000641 /* Shared */ = {
+			isa = PBXGroup;
+			children = (
+				AA0000000000000000000001 /* SuperRayConstants.swift */,
+				AA0000000000000000000002 /* SharedWidgetState.swift */,
+			);
+			path = Shared;
+			sourceTree = "<group>";
+		};
+		AA0000000000000000000642 /* CoreEngine */ = {
+			isa = PBXGroup;
+			children = (
+				AA0000000000000000000003 /* LibXrayBridge.swift */,
+				AA0000000000000000000004 /* TunnelRuntimeModels.swift */,
+				AA0000000000000000000005 /* MultiEngineRuntimes.swift */,
+			);
+			path = CoreEngine;
+			sourceTree = "<group>";
+		};
+		AA0000000000000000000643 /* Resources */ = {
+			isa = PBXGroup;
+			children = (
+				AA0000000000000000000021 /* AppIcon.icon */,
+				AA0000000000000000000023 /* AppIconLight.icon */,
+				AA0000000000000000000024 /* AppIconDark.icon */,
+				AA0000000000000000000022 /* SuperRayBlue.icon */,
+				AA0000000000000000000026 /* geoip.dat */,
+				AA0000000000000000000027 /* geosite.dat */,
+			);
+			name = Resources;
+			sourceTree = "<group>";
+		};
+		AA0000000000000000000644 /* Frameworks */ = {
+			isa = PBXGroup;
+			children = (
+				AA0000000000000000000010 /* LibXray.xcframework */,
+				AA0000000000000000000015 /* tor-nolzma.xcframework */,
+				AA0000000000000000000017 /* SuperExtraCore.xcframework */,
+				AA0000000000000000000011 /* NetworkExtension.framework */,
+				AA0000000000000000000013 /* WidgetKit.framework */,
+				AA0000000000000000000014 /* SwiftUI.framework */,
+				AA0000000000000000000012 /* libresolv.tbd */,
+			);
+			name = Frameworks;
+			sourceTree = "<group>";
+		};
+		AA0000000000000000000645 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				AA0000000000000000000031 /* SuperRay.app */,
+				AA0000000000000000000032 /* SuperRayTunnel.appex */,
+				AA0000000000000000000033 /* SuperRayWidget.appex */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		AA0000000000000000000701 /* SuperRay */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = AA0000000000000000000801 /* Build configuration list for PBXNativeTarget "SuperRay" */;
+			buildPhases = (
+				AA0000000000000000000651 /* Sources */,
+				AA0000000000000000000631 /* Frameworks */,
+				AA0000000000000000000661 /* Resources */,
+				AA0000000000000000000602 /* Embed Frameworks */,
+				AA0000000000000000000601 /* Embed Foundation Extensions */,
+				AA0000000000000000000671 /* Prepare macOS Background Ping Helper */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				AA0000000000000000000711 /* PBXTargetDependency */,
+				AA0000000000000000000712 /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				AA0000000000000000000621 /* App */,
+			);
+			name = SuperRay;
+			productName = SuperRay;
+			productReference = AA0000000000000000000031 /* SuperRay.app */;
+			productType = "com.apple.product-type.application";
+		};
+		AA0000000000000000000702 /* SuperRayTunnel */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = AA0000000000000000000802 /* Build configuration list for PBXNativeTarget "SuperRayTunnel" */;
+			buildPhases = (
+				AA0000000000000000000652 /* Sources */,
+				AA0000000000000000000632 /* Frameworks */,
+				AA0000000000000000000662 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				AA0000000000000000000622 /* Tunnel */,
+			);
+			name = SuperRayTunnel;
+			productName = SuperRayTunnel;
+			productReference = AA0000000000000000000032 /* SuperRayTunnel.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
+		AA0000000000000000000703 /* SuperRayWidget */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = AA0000000000000000000803 /* Build configuration list for PBXNativeTarget "SuperRayWidget" */;
+			buildPhases = (
+				AA0000000000000000000653 /* Sources */,
+				AA0000000000000000000633 /* Frameworks */,
+				AA0000000000000000000663 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				AA0000000000000000000623 /* Widget */,
+			);
+			name = SuperRayWidget;
+			productName = SuperRayWidget;
+			productReference = AA0000000000000000000033 /* SuperRayWidget.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		AA0000000000000000000999 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastSwiftUpdateCheck = 2730;
+				LastUpgradeCheck = 2730;
+				TargetAttributes = {
+					AA0000000000000000000701 = {
+						CreatedOnToolsVersion = 27.3;
+					};
+					AA0000000000000000000702 = {
+						CreatedOnToolsVersion = 27.3;
+					};
+					AA0000000000000000000703 = {
+						CreatedOnToolsVersion = 27.3;
+					};
+				};
+			};
+			buildConfigurationList = AA0000000000000000000800 /* Build configuration list for PBXProject "SuperRay" */;
+			compatibilityVersion = "Xcode 15.0";
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				"zh-Hans",
+				"zh-Hant",
+				ja,
+				ko,
+				ru,
+				es,
+				fr,
+				Base,
+			);
+			mainGroup = AA0000000000000000000640;
+			productRefGroup = AA0000000000000000000645 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				AA0000000000000000000701 /* SuperRay */,
+				AA0000000000000000000702 /* SuperRayTunnel */,
+				AA0000000000000000000703 /* SuperRayWidget */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		AA0000000000000000000661 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				AA0000000000000000000301 /* AppIcon.icon in Resources */,
+				AA0000000000000000000303 /* AppIconLight.icon in Resources */,
+				AA0000000000000000000304 /* AppIconDark.icon in Resources */,
+				AA0000000000000000000302 /* SuperRayBlue.icon in Resources */,
+				AA0000000000000000000306 /* geoip.dat in Resources */,
+				AA0000000000000000000307 /* geosite.dat in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		AA0000000000000000000662 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		AA0000000000000000000663 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXShellScriptBuildPhase section */
+		AA0000000000000000000671 /* Prepare macOS Background Ping Helper */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+			);
+			name = "Prepare macOS Background Ping Helper";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "if [ \"$PLATFORM_NAME\" = \"macosx\" ]; then\n  rm -f \"${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/MacAppIcon.icns\" \"${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/IconPrismCyan.icns\"\n  FALLBACK_ICNS=\"${SRCROOT}/Resources/AppIcons/MacFallbackAppIcon.icns\"\n  if [ -f \"$FALLBACK_ICNS\" ]; then\n    cp -f \"$FALLBACK_ICNS\" \"${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/AppIcon.icns\"\n  fi\n  SRC=\"${TARGET_BUILD_DIR}/${EXECUTABLE_PATH}\"\n  DST=\"${TARGET_BUILD_DIR}/${EXECUTABLE_FOLDER_PATH}/SuperRayWorker\"\n  if [ -f \"$SRC\" ]; then\n    cp -f \"$SRC\" \"$DST\"\n    chmod +x \"$DST\"\n    /usr/bin/codesign --force --sign - --timestamp=none \"$DST\" >/dev/null 2>&1 || true\n  fi\n  touch -c \"${TARGET_BUILD_DIR}/${WRAPPER_NAME}\" 2>/dev/null || true\n  /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f \"${TARGET_BUILD_DIR}/${WRAPPER_NAME}\" >/dev/null 2>&1 || true\nfi\n";
+		};
+/* End PBXShellScriptBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		AA0000000000000000000651 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				AA0000000000000000000101 /* SuperRayConstants.swift in Sources */,
+				AA0000000000000000000104 /* SharedWidgetState.swift in Sources */,
+				AA0000000000000000000107 /* LibXrayBridge.swift in Sources */,
+				AA0000000000000000000109 /* TunnelRuntimeModels.swift in Sources */,
+				AA000000000000000000010B /* MultiEngineRuntimes.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		AA0000000000000000000652 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				AA0000000000000000000102 /* SuperRayConstants.swift in Sources */,
+				AA0000000000000000000105 /* SharedWidgetState.swift in Sources */,
+				AA0000000000000000000108 /* LibXrayBridge.swift in Sources */,
+				AA000000000000000000010A /* TunnelRuntimeModels.swift in Sources */,
+				AA000000000000000000010C /* MultiEngineRuntimes.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		AA0000000000000000000653 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				AA0000000000000000000103 /* SuperRayConstants.swift in Sources */,
+				AA0000000000000000000106 /* SharedWidgetState.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		AA0000000000000000000711 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = AA0000000000000000000702 /* SuperRayTunnel */;
+			targetProxy = AA0000000000000000000501 /* PBXContainerItemProxy */;
+		};
+		AA0000000000000000000712 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			platformFilter = ios;
+			target = AA0000000000000000000703 /* SuperRayWidget */;
+			targetProxy = AA0000000000000000000502 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		AA0000000000000000000901 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++20";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				DEVELOPMENT_LANGUAGE = en;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"DEBUG=1",
+					"$(inherited)",
+				);
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
+				MARKETING_VERSION = 1.0.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		AA0000000000000000000902 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++20";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				COPY_PHASE_STRIP = YES;
+				CURRENT_PROJECT_VERSION = 1;
+				DEAD_CODE_STRIPPING = YES;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				DEPLOYMENT_POSTPROCESSING = YES;
+				DEVELOPMENT_LANGUAGE = en;
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				GCC_NO_COMMON_BLOCKS = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
+				MARKETING_VERSION = 1.0.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				SDKROOT = iphoneos;
+				STRIP_INSTALLED_PRODUCT = YES;
+				STRIP_SWIFT_SYMBOLS = YES;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		AA0000000000000000000911 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES = "AppIconLight AppIconDark SuperRayBlue";
+				"ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES[sdk=macosx*]" = "";
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = "$(SUPERRAY_APP_IOS_ENTITLEMENTS)";
+				"CODE_SIGN_ENTITLEMENTS[sdk=macosx*]" = "$(SUPERRAY_APP_MAC_ENTITLEMENTS)";
+				"CODE_SIGN_IDENTITY[sdk=macosx*]" = "-";
+				CODE_SIGN_STYLE = Automatic;
+				"CODE_SIGN_STYLE[sdk=macosx*]" = Manual;
+				DEVELOPMENT_TEAM = 6VPX28436N;
+				"DEVELOPMENT_TEAM[sdk=macosx*]" = "";
+				ENABLE_PREVIEWS = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				FRAMEWORK_SEARCH_PATHS = (
+					"$(inherited)",
+					"$(PROJECT_DIR)/Frameworks",
+				);
+				INFOPLIST_FILE = App/Info.plist;
+				"INFOPLIST_FILE[sdk=macosx*]" = "App/Info-macOS.plist";
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				"LD_RUNPATH_SEARCH_PATHS[sdk=macosx*]" = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				MACOSX_DEPLOYMENT_TARGET = 26.0;
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"-lc++",
+					"-lz",
+					"-lresolv",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.superray.app;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				"PROVISIONING_PROFILE_SPECIFIER[sdk=macosx*]" = "";
+				SDKROOT = auto;
+				SUPERRAY_APP_IOS_ENTITLEMENTS = App/SuperRay.entitlements;
+				SUPERRAY_APP_MAC_ENTITLEMENTS = "App/SuperRay-macOS.entitlements";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator macosx";
+				SUPPORTS_MACCATALYST = NO;
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = YES;
+				SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		AA0000000000000000000912 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES = "AppIconLight AppIconDark SuperRayBlue";
+				"ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES[sdk=macosx*]" = "";
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = "$(SUPERRAY_APP_IOS_ENTITLEMENTS)";
+				"CODE_SIGN_ENTITLEMENTS[sdk=macosx*]" = "$(SUPERRAY_APP_MAC_ENTITLEMENTS)";
+				"CODE_SIGN_IDENTITY[sdk=macosx*]" = "-";
+				CODE_SIGN_STYLE = Automatic;
+				"CODE_SIGN_STYLE[sdk=macosx*]" = Manual;
+				DEVELOPMENT_TEAM = 6VPX28436N;
+				"DEVELOPMENT_TEAM[sdk=macosx*]" = "";
+				ENABLE_PREVIEWS = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				FRAMEWORK_SEARCH_PATHS = (
+					"$(inherited)",
+					"$(PROJECT_DIR)/Frameworks",
+				);
+				INFOPLIST_FILE = App/Info.plist;
+				"INFOPLIST_FILE[sdk=macosx*]" = "App/Info-macOS.plist";
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				"LD_RUNPATH_SEARCH_PATHS[sdk=macosx*]" = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				MACOSX_DEPLOYMENT_TARGET = 26.0;
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"-lc++",
+					"-lz",
+					"-lresolv",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.superray.app;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				"PROVISIONING_PROFILE_SPECIFIER[sdk=macosx*]" = "";
+				SDKROOT = auto;
+				SUPERRAY_APP_IOS_ENTITLEMENTS = App/SuperRay.entitlements;
+				SUPERRAY_APP_MAC_ENTITLEMENTS = "App/SuperRay-macOS.entitlements";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator macosx";
+				SUPPORTS_MACCATALYST = NO;
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = YES;
+				SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		AA0000000000000000000921 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = Tunnel/SuperRayTunnel.entitlements;
+				"CODE_SIGN_ENTITLEMENTS[sdk=macosx*]" = "$(SUPERRAY_TUN_MAC_ENTITLEMENTS)";
+				"CODE_SIGN_IDENTITY[sdk=macosx*]" = "-";
+				CODE_SIGN_STYLE = Automatic;
+				"CODE_SIGN_STYLE[sdk=macosx*]" = Manual;
+				DEVELOPMENT_TEAM = 6VPX28436N;
+				"DEVELOPMENT_TEAM[sdk=macosx*]" = "";
+				FRAMEWORK_SEARCH_PATHS = (
+					"$(inherited)",
+					"$(PROJECT_DIR)/Frameworks",
+				);
+				INFOPLIST_FILE = Tunnel/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				"LD_RUNPATH_SEARCH_PATHS[sdk=macosx*]" = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+					"@executable_path/../../../../Frameworks",
+				);
+				MACOSX_DEPLOYMENT_TARGET = 26.0;
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"-lc++",
+					"-lz",
+					"-lresolv",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.superray.app.tun;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				"PROVISIONING_PROFILE_SPECIFIER[sdk=macosx*]" = "";
+				SDKROOT = auto;
+				SKIP_INSTALL = YES;
+				SUPERRAY_TUN_MAC_ENTITLEMENTS = "Tunnel/SuperRayTunnel-macOS-Local.entitlements";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator macosx";
+				SUPPORTS_MACCATALYST = NO;
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = YES;
+				SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited) SUPERRAY_TUNNEL_EXTENSION";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		AA0000000000000000000922 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = Tunnel/SuperRayTunnel.entitlements;
+				"CODE_SIGN_ENTITLEMENTS[sdk=macosx*]" = "$(SUPERRAY_TUN_MAC_ENTITLEMENTS)";
+				"CODE_SIGN_IDENTITY[sdk=macosx*]" = "-";
+				CODE_SIGN_STYLE = Automatic;
+				"CODE_SIGN_STYLE[sdk=macosx*]" = Manual;
+				DEVELOPMENT_TEAM = 6VPX28436N;
+				"DEVELOPMENT_TEAM[sdk=macosx*]" = "";
+				FRAMEWORK_SEARCH_PATHS = (
+					"$(inherited)",
+					"$(PROJECT_DIR)/Frameworks",
+				);
+				INFOPLIST_FILE = Tunnel/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				"LD_RUNPATH_SEARCH_PATHS[sdk=macosx*]" = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+					"@executable_path/../../../../Frameworks",
+				);
+				MACOSX_DEPLOYMENT_TARGET = 26.0;
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"-lc++",
+					"-lz",
+					"-lresolv",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.superray.app.tun;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				"PROVISIONING_PROFILE_SPECIFIER[sdk=macosx*]" = "";
+				SDKROOT = auto;
+				SKIP_INSTALL = YES;
+				SUPERRAY_TUN_MAC_ENTITLEMENTS = "Tunnel/SuperRayTunnel-macOS-Local.entitlements";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator macosx";
+				SUPPORTS_MACCATALYST = NO;
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = YES;
+				SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) SUPERRAY_TUNNEL_EXTENSION";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		AA0000000000000000000931 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = Widget/SuperRayWidget.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = 6VPX28436N;
+				INFOPLIST_FILE = Widget/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.superray.app.widget;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SUPPORTS_MACCATALYST = NO;
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = YES;
+				SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited) SUPERRAY_WIDGET_EXTENSION";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		AA0000000000000000000932 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = Widget/SuperRayWidget.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = 6VPX28436N;
+				INFOPLIST_FILE = Widget/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.superray.app.widget;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SUPPORTS_MACCATALYST = NO;
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = YES;
+				SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) SUPERRAY_WIDGET_EXTENSION";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		AA0000000000000000000800 /* Build configuration list for PBXProject "SuperRay" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				AA0000000000000000000901 /* Debug */,
+				AA0000000000000000000902 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		AA0000000000000000000801 /* Build configuration list for PBXNativeTarget "SuperRay" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				AA0000000000000000000911 /* Debug */,
+				AA0000000000000000000912 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		AA0000000000000000000802 /* Build configuration list for PBXNativeTarget "SuperRayTunnel" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				AA0000000000000000000921 /* Debug */,
+				AA0000000000000000000922 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		AA0000000000000000000803 /* Build configuration list for PBXNativeTarget "SuperRayWidget" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				AA0000000000000000000931 /* Debug */,
+				AA0000000000000000000932 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = AA0000000000000000000999 /* Project object */;
+}

@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="253.65" height="195.65" viewBox="451.9 8.16 253.65 195.65">
+  <title>SuperRay</title>
+  <defs>
+    <linearGradient id="superray-mark-grad" gradientUnits="userSpaceOnUse" x1="460.987961" y1="196.275500" x2="595.619917" y2="-43.466893">
+      <stop offset="0" stop-color="#066ff0"/>
+      <stop offset="1" stop-color="#00d6e8"/>
+    </linearGradient>
+  </defs>
+  <path d="M452.12,186.36l-.22-1.62c108.89-87.83,123.28-108.02,121.42-176.58,34.99,43.16,47.39,49.08,132.23,10.74-72.89,71.59-76.93,88.95-73.1,153.83-38.58-43.34-58.94-39.16-177.91,31.08l-.06-.46,174.07-130.8-176.43,113.79Z" fill="url(#superray-mark-grad)"/>
+</svg>

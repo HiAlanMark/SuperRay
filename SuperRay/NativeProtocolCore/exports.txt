@@ -1,0 +1,12 @@
+_SuperExtraCore_Version
+_SuperExtraCore_TestConfig
+_SuperExtraCore_StartInstance
+_SuperExtraCore_StopInstance
+_SuperExtraCore_StopAll
+_SuperExtraCore_PingOutbound
+_SuperExtraCore_FreeString
+_SuperOpenVPN_Version
+_SuperOpenVPN_CompileProfile
+_SuperOpenVPN_StartTunnel
+_SuperOpenVPN_StopTunnel
+_SuperOpenVPN_GetStats

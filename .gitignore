@@ -1,0 +1,34 @@
+# macOS & Xcode metadata
+.DS_Store
+.AppleDouble
+.LSOverride
+._*
+xcuserdata/
+*.xcuserdata
+*.xcscmblueprint
+*.xccheckout
+
+# Strictly exclude local reference folder (not part of SuperRay)
+/OneXray/
+
+# Build artifacts & packaged outputs
+SuperRay/build/
+SuperRay/output/
+build/
+DerivedData/
+*.ipa
+*.app
+*.dSYM
+*.dSYM.zip
+*.xcarchive
+
+# Web build & dependencies
+web/node_modules/
+web/dist/
+node_modules/
+
+# Logs & local environment
+*.log
+npm-debug.log*
+.env
+.env.*

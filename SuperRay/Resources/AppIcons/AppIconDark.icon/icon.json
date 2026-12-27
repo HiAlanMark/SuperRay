@@ -1,0 +1,74 @@
+{
+  "features": [
+    "refractivity",
+    "specular-location"
+  ],
+  "fill-specializations": [
+    {
+      "value": {
+        "linear-gradient": [
+          "extended-srgb:0.066667,0.149020,0.294118,1.000000",
+          "extended-srgb:0.023529,0.047059,0.109804,1.000000"
+        ],
+        "orientation": {
+          "start": {
+            "x": 0.5,
+            "y": 0
+          },
+          "stop": {
+            "x": 0.5,
+            "y": 1
+          }
+        }
+      }
+    }
+  ],
+  "groups": [
+    {
+      "name": "Super Ray",
+      "layers": [
+        {
+          "image-name": "Ray.svg",
+          "name": "Ray",
+          "fill-specializations": [
+            {
+              "value": {
+                "linear-gradient": [
+                  "extended-srgb:0.098039,0.545098,1.000000,1.000000",
+                  "extended-srgb:0.015686,1.000000,0.921569,1.000000"
+                ],
+                "orientation": {
+                  "start": {
+                    "x": 0.12,
+                    "y": 0.79
+                  },
+                  "stop": {
+                    "x": 0.84,
+                    "y": 0.25
+                  }
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "refractivity": {
+        "depth": 0.16,
+        "enabled": true,
+        "strength": 0.16
+      },
+      "specular": "inside",
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0.27
+      },
+      "translucency": {
+        "enabled": true,
+        "value": 0.085
+      }
+    }
+  ],
+  "supported-platforms": {
+    "squares": "shared"
+  }
+}

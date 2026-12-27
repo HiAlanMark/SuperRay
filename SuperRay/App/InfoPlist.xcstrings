@@ -1,0 +1,457 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "CFBundleDisplayName" : {
+      "comment" : "Bundle display name",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "SuperRay"
+          }
+        }
+      }
+    },
+    "CFBundleName" : {
+      "comment" : "Bundle name",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "SuperRay"
+          }
+        }
+      }
+    },
+    "NSCameraUsageDescription" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SuperRay needs camera access to scan server or subscription QR codes."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SuperRay necesita acceso a la cámara para escanear códigos QR de nodos o suscripciones."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SuperRay a besoin d’accéder à l’appareil photo pour scanner les codes QR de nœuds ou d’abonnements."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ノードやサブスクリプションの QR コードを読み取るためにカメラへのアクセスが必要です。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "노드 또는 구독 QR 코드를 스캔하기 위해 카메라 접근 권한이 필요합니다."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SuperRay требуется доступ к камере для сканирования QR-кодов узлов и подписок."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SuperRay 需要访问相机以扫描节点或订阅二维码。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SuperRay 需要存取相機以掃描節點或訂閱QR 碼。"
+          }
+        }
+      }
+    },
+    "NSFaceIDUsageDescription" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SuperRay uses Face ID or Touch ID to verify access before viewing protected node credentials, QR codes, or configuration backups."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SuperRay usa Face ID o Touch ID para verificar su identidad antes de mostrar claves de nodos, códigos QR o copias de seguridad."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SuperRay utilise Face ID ou Touch ID pour vérifier votre identité avant d’afficher les clés protégées, codes QR ou sauvegardes."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "保護されたノード認証情報、共有 QR コード、バックアップを表示する際の本人確認に Face ID / Touch ID を使用します。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "보호된 노드 키, 공유 QR 코드 및 설정 백업을 확인하기 전에 본인 인증을 위해 Face ID 또는 Touch ID를 사용합니다."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SuperRay использует Face ID или Touch ID для подтверждения личности перед просмотром ключей узлов, QR-кодов или резервных копий."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SuperRay 需要使用面容 ID 或触控 ID 以验证并查看受保护的节点密钥、分享二维码与配置备份。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SuperRay 需要使用 Face ID 或 Touch ID 以驗證並查看受保護的節點金鑰、分享QR 碼與設定備份。"
+          }
+        }
+      }
+    },
+    "NSLocalNetworkUsageDescription" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SuperRay accesses the local network to provide local proxy listening and connectivity diagnostics."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SuperRay accede a la red local para admitir proxy local y diagnóstico de conectividad."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SuperRay accède au réseau local pour le proxy local et les diagnostics de connectivité."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ローカルプロキシ待受およびネットワーク疎通診断のためにローカルネットワークへアクセスします。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "로컬 프록시 및 네트워크 연결 진단을 지원하기 위해 로컬 네트워크에 접근합니다."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SuperRay использует доступ к локальной сети для работы локального прокси и диагностики подключения."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SuperRay 需要访问局域网以支持本地代理与网络连通性检测。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SuperRay 需要存取區域網路以支援本機代理與網路連通性檢測。"
+          }
+        }
+      }
+    },
+    "NSLocationUsageDescription" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SuperRay only uses this permission to identify the current Wi-Fi SSID when SSID-based network automation is enabled. No location data is ever collected or uploaded."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SuperRay solo usa este permiso para identificar el nombre Wi-Fi (SSID) en reglas automáticas. Nunca recopila ni envía datos de ubicación."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SuperRay utilise cette autorisation uniquement pour lire le nom Wi-Fi (SSID) lors de l’automatisation réseau. Aucune donnée de localisation n’est collectée."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "特定 Wi-Fi 名 (SSID) による自動接続切替時のみ無線ネットワーク名の識別に利用します。位置情報の収集や送信は一切行いません。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "특정 Wi-Fi 이름(SSID) 자동 전환 기능 사용 시 네트워크 이름을 식별하는 데만 사용되며 위치 데이터를 수집하거나 전송하지 않습니다."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SuperRay использует это разрешение только для определения имени Wi-Fi (SSID) при автопереключении. Геоданные никогда не собираются и не передаются."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SuperRay 仅在启用特定 Wi-Fi 名称 (SSID) 智能场景切换或读取当前连接 Wi-Fi 时使用该权限识别无线网络名称，绝不收集或上传任何地理位置数据。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SuperRay 僅在啟用特定 Wi-Fi 名稱 (SSID) 智慧場景切換或讀取目前 Wi-Fi 時使用該權限識別無線網路名稱，絕不收集或上傳任何地理位置資料。"
+          }
+        }
+      }
+    },
+    "NSLocationWhenInUseUsageDescription" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SuperRay only uses this permission to identify the current Wi-Fi SSID when SSID-based network automation is enabled. No location data is ever collected or uploaded."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SuperRay solo usa este permiso para identificar el nombre Wi-Fi (SSID) en reglas automáticas. Nunca recopila ni envía datos de ubicación."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SuperRay utilise cette autorisation uniquement pour lire le nom Wi-Fi (SSID) lors de l’automatisation réseau. Aucune donnée de localisation n’est collectée."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "特定 Wi-Fi 名 (SSID) による自動接続切替時のみ無線ネットワーク名の識別に利用します。位置情報の収集や送信は一切行いません。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "특정 Wi-Fi 이름(SSID) 자동 전환 기능 사용 시 네트워크 이름을 식별하는 데만 사용되며 위치 데이터를 수집하거나 전송하지 않습니다."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SuperRay использует это разрешение только для определения имени Wi-Fi (SSID) при автопереключении. Геоданные никогда не собираются и не передаются."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SuperRay 仅在启用特定 Wi-Fi 名称 (SSID) 智能场景切换或读取当前连接 Wi-Fi 时使用该权限识别无线网络名称，绝不收集或上传任何地理位置数据。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SuperRay 僅在啟用特定 Wi-Fi 名稱 (SSID) 智慧場景切換或讀取目前 Wi-Fi 時使用該權限識別無線網路名稱，絕不收集或上傳任何地理位置資料。"
+          }
+        }
+      }
+    },
+    "NSPhotoLibraryAddUsageDescription" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SuperRay needs photo library save access to export node QR code images to Photos."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SuperRay necesita permiso para guardar imágenes de códigos QR en Fotos."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SuperRay a besoin de cette autorisation pour enregistrer les images de codes QR dans Photos."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "共有 QR コード画像を写真ライブラリへ保存するためにアクセスが必要です。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "노드 공유 QR 코드 이미지를 사진 앱에 저장하기 위해 권한이 필요합니다."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SuperRay требуется доступ для сохранения изображений QR-кодов в медиатеку Фото."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SuperRay 需要相册写入权限以将节点分享二维码图片保存至系统相册。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SuperRay 需要相簿寫入權限以將節點分享QR 碼圖片儲存至系統相簿。"
+          }
+        }
+      }
+    },
+    "NSPhotoLibraryUsageDescription" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SuperRay needs photo library access to recognize server or subscription QR codes from images."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SuperRay necesita acceso a Fotos para reconocer códigos QR desde imágenes."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SuperRay a besoin d’accéder à Photos pour reconnaître les codes QR depuis vos images."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "画像からノードやサブスクリプションの QR コードを読み取るために写真ライブラリへのアクセスが必要です。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이미지에서 노드 또는 구독 QR 코드를 인식하기 위해 사진 보관함 접근 권한이 필요합니다."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SuperRay требуется доступ к Фото для распознавания QR-кодов узлов и подписок на изображениях."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SuperRay 需要访问相册以从图片中识别节点或订阅二维码。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SuperRay 需要存取相簿以從圖片中識別節點或訂閱QR 碼。"
+          }
+        }
+      }
+    },
+    "NSScreenCaptureUsageDescription" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SuperRay needs screen recording permission to scan and recognize QR codes currently visible on your display."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SuperRay necesita permiso de captura de pantalla para escanear códigos QR visibles en su pantalla."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SuperRay a besoin de l’autorisation de capture d’écran pour reconnaître les codes QR affichés à l’écran."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "画面上に表示されているノードやサブスクリプションの QR コードを自動認識するために画面収録権限が必要です。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "현재 화면에 표시된 노드 또는 구독 QR 코드를 스캔하고 인식하기 위해 화면 기록 권한이 필요합니다."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SuperRay требуется разрешение на запись экрана для распознавания QR-кодов, отображаемых на экране."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SuperRay 需要访问屏幕画面以自动扫描并识别当前屏幕上显示的节点或订阅二维码。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SuperRay 需要存取螢幕畫面以自動掃描並識別目前螢幕上顯示的節點或訂閱QR 碼。"
+          }
+        }
+      }
+    },
+    "SuperRay Configuration Package" : {
+
+    }
+  },
+  "version" : "1.0"
+}
