@@ -1,0 +1,5 @@
+framework module SuperExtraCore {
+    umbrella header "SuperExtraCore.h"
+    export *
+    module * { export * }
+}

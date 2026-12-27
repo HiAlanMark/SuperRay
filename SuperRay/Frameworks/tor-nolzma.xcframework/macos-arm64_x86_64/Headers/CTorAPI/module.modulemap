@@ -1,0 +1,4 @@
+module CTorAPI {
+  header "CTorAPI.h"
+  export *
+}
