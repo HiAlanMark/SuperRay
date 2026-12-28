@@ -1,13 +1,14 @@
 export default {
   "seo": {
     "title": "SuperRay 官網 — Apple 全平台原生協議連線與智慧 IP 分流用戶端工具 (iPhone · iPad · Mac)",
-    "description": "SuperRay 是一款專為 iPhone、iPhone Duo、iPad 與 Mac 打造的 iOS 27 / macOS 27 液態玻璃原生網路協議視覺化與智慧分流用戶端工具。支援 19 種主流協議、macOS 指定應用全域 VPN、四模式專業負載均衡及 Clash / Xray 第三方分流規則匯入。100% 本機運行，零日誌不儲存任何使用者資料。",
+    "description": "SuperRay 是一款專為 iPhone、iPhone Duo、iPad 與 Mac 打造的 iOS 27 / macOS 27 液態玻璃原生網路協議視覺化與智慧分流用戶端工具。支援 19 種主流協議、全格式訂閱一鍵自動設定（Base64、Clash YAML、sing-box JSON、.ovpn、.conf）、macOS 指定應用全域 VPN、四模式負載均衡及 Clash / Xray 分流規則匯入。100% 本機運行，零日誌。",
     "keywords": "SuperRay, Apple 網路工具, 協議分流用戶端, macOS 指定應用全域 VPN, IP 分流, VLESS, WireGuard, Hysteria2, IKEv2, OpenVPN, Tor 洋蔥路由, Clash 規則, Xray 分流, iOS 27 液態玻璃",
     "orgDescription": "Dcom Group Limited 是 SuperRay 用戶端軟體的技術提供方與研發團隊，專注於 Apple 生態原生網路協議視覺化與分流工具研發。",
     "featureList": [
       "純粹的本機網路協議視覺化與分流管理用戶端工具（使用者自行設定節點，不提供任何線路與中轉服務）",
       "原生 iOS 27 與 macOS 27 Liquid Glass 液態玻璃設計，完整適配 iPhone、iPhone Duo、iPad 與 Mac",
       "支援 19 種協議：VLESS、VMess、Trojan、Shadowsocks、Hysteria2、MASQUE、TUIC v5、WireGuard、IKEv2、IPsec、OpenVPN、SSH 與 Tor 洋蔥路由",
+      "全格式訂閱與設定一鍵自動解析（URI / Base64、Clash / Mihomo YAML、sing-box JSON、OpenVPN .ovpn、WireGuard .conf、.superray），自動提取訂閱名稱並同步流量配額與到期時間",
       "macOS 指定應用全域 VPN（精準接管選定 App 及其子行程流量，其餘應用保持原生直連）",
       "多國家/地區 IP 智慧分流（本機 IP 自動識別推薦、240+ 標準向量國旗，相容 Xray JSON、Clash YAML 與 .list 規則集）",
       "四策略扁平化專業負載均衡器（輪詢、Google 204 最低延遲、即時輕載、多節點並行頻寬疊加）",
@@ -89,7 +90,11 @@ export default {
     "uiAutoIpRecommend": "本機 IP 歸屬建議（不強制預設勾選）",
     "uiClickFlagsHint": "點擊左側地區旗幟，即時查看範例 IP 走向：",
     "exploreRoutingCta": "了解智慧分流",
-    "exploreMacCta": "了解 macOS 專業版"
+    "exploreMacCta": "了解 macOS 專業版",
+    "uiControlCenterTitle": "控制中心快捷開關",
+    "uiControlCenterSub": "免開啟 App 一鍵秒連",
+    "uiTunnelVerdict": "加密隧道 (utun)",
+    "uiBlockedVerdict": "已攔截"
   },
   "hero": {
     "badge": "SuperRay v1.0.0",
@@ -152,7 +157,7 @@ export default {
       ],
       [
         "節點與線路來源",
-        "100% 由使用者自行架設、企業提供或自行匯入第三方連結/QR Code",
+        "100% 由使用者自行架設、企業提供或一鍵匯入自有全格式訂閱連結 / QR Code",
         "僅限使用服務商封閉提供的自有線路"
       ],
       [
@@ -182,9 +187,9 @@ export default {
       "cards": [
         {
           "key": "create",
-          "title": "視覺化手動建立與一鍵匯入",
-          "desc": "完整支援 19 種協議的基礎設定、進階參數與原生 JSON 編輯，內建欄位說明提示；同時支援連結貼上與 QR Code（相機 / Mac 螢幕）快速匯入。",
-          "tags": "基礎 / 進階 / JSON · 連結與掃碼"
+          "title": "全格式訂閱自動設定與視覺化手動建立",
+          "desc": "貼上任意格式訂閱連結（Base64、Clash / Mihomo YAML、sing-box JSON、.ovpn、.conf）即可一鍵自動解析節點並同步流量配額；同時支援相機與 Mac 螢幕掃碼，以及 19 種協議的基礎、進階與 JSON 手動表單建立。",
+          "tags": "全格式訂閱 (Clash · sing-box · Base64) · 掃碼 · 基礎 / 進階 / JSON"
         },
         {
           "key": "nodes",
@@ -199,7 +204,8 @@ export default {
           "tags": "本機網路 → DNS 解析 → 連接埠連通 → 協議握手"
         }
       ]
-    }
+    },
+    "compareHeading": "純用戶端工具與傳統商業 VPN 的區別"
   },
   "bento": {
     "eyebrow": "工程級深度與原生美學",
@@ -273,7 +279,7 @@ export default {
   "protocols": {
     "eyebrow": "全棧多協議相容矩陣",
     "title": "支援 19 種協議與負載均衡",
-    "subtitle": "不僅支援剪貼簿連結與 QR Code（手機相機掃碼 / Mac 螢幕直接識碼）一鍵匯入，更提供包含基礎設定與進階參數說明的視覺化手動建立表單。",
+    "subtitle": "支援貼上全格式訂閱連結（Base64、Clash / Mihomo YAML、sing-box JSON、.ovpn、WireGuard .conf）一鍵自動設定並同步流量額度，支援手機相機與 Mac 螢幕直接識碼，亦提供帶參數說明的基礎與進階手動建立表單。",
     "groups": [
       {
         "title": "現代 TLS 與高抗干擾傳輸",
@@ -349,7 +355,8 @@ export default {
     "supportLabel": "使用者回饋信箱",
     "routingFormatsLabel": "相容分流規則格式",
     "dataPolicyLabel": "資料與隱私機制",
-    "dataPolicyValue": "100% 本機運行 · 零儲存 · 絕不交易資料"
+    "dataPolicyValue": "100% 本機運行 · 零儲存 · 絕不交易資料",
+    "subFormatsLabel": "相容訂閱與設定格式"
   },
   "oss": {
     "outerCaption": "底層協議相容實作中整合了部分經過穩定性驗證的開源專案。",
@@ -385,6 +392,10 @@ export default {
       {
         "q": "分流功能支援匯入 Clash 或 Xray 的第三方分流規則嗎？",
         "a": "完全支援。除了直觀的多國家/地區 IP 分流與本機 IP 歸屬地智慧推薦外，SuperRay 原生支援透過檔案或快捷連結匯入 Xray 分流 JSON、Clash YAML 規則與 rule-providers、Surge .list / .conf 規則集以及 superray://routing 協議連結。"
+      },
+      {
+        "q": "使用者提交第三方訂閱連結時，SuperRay 可以直接一鍵自動設定好嗎？",
+        "a": "完全可以。無論是 Base64 混合多協議連結、Clash / Mihomo YAML、sing-box JSON，還是 OpenVPN (.ovpn)、WireGuard (.conf) 與 .superray 格式，只需貼上訂閱 URL 或匯入檔案，SuperRay 即可在本機一鍵自動解析節點、提取訂閱名稱（Profile-Title）、同步流量額度與到期日（Subscription-Userinfo），並依週期自動更新。"
       },
       {
         "q": "連線失敗或測速不可達時，軟體會給出明確原因嗎？",
@@ -497,8 +508,8 @@ export default {
         "desc": "啟動後透過 StoreKit 2 自動核驗裝置席位；如需多端共享設定，可開啟本機 AES-256-GCM 端對端加密 iCloud 同步。"
       },
       {
-        "title": "匯入或建立自有節點並開啟分流",
-        "desc": "貼上連結、掃碼或手動填寫伺服器參數，依需求勾選分流國家/地區即可在本機建立連線。"
+        "title": "一鍵匯入訂閱或建立自有節點",
+        "desc": "貼上訂閱或節點連結（自動辨識 Base64、Clash YAML、sing-box JSON、.ovpn、.conf）、掃碼或手動填寫伺服器參數，勾選分流國家/地區即可在本機建立連線。"
       }
     ]
   }

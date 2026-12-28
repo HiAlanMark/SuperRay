@@ -1,13 +1,14 @@
 export default {
   "seo": {
     "title": "SuperRay — Native Protocol & IP Split-Routing Client Tool for iPhone, iPad & Mac",
-    "description": "SuperRay is a native Apple network visualization, multi-protocol connection, and IP split-routing client tool for iPhone, iPhone Duo, iPad, and macOS. Supports 19 protocols, macOS Per-App Global VPN, 4-mode Load Balancer, and Clash/Xray rule imports. 100% local execution, zero logs, bring your own endpoints.",
+    "description": "SuperRay is a native Apple network visualization, multi-protocol connection, and IP split-routing client tool for iPhone, iPhone Duo, iPad, and macOS. Supports 19 protocols, one-step subscription auto-setup (Base64, Clash YAML, sing-box JSON, .ovpn, .conf), macOS Per-App Global VPN, 4-mode Load Balancer, and Clash/Xray routing rules. 100% local execution, zero logs.",
     "keywords": "SuperRay, Apple network client, protocol routing tool, macOS Per-App VPN, IP split routing, VLESS, WireGuard, Hysteria2, IKEv2, OpenVPN, Tor client, Clash rules, Xray routing, iOS 27 Liquid Glass",
     "orgDescription": "Dcom Group Limited is the Technology Provider and software engineering team behind SuperRay, a native network protocol visualization and routing client tool for Apple platforms.",
     "featureList": [
       "Pure local protocol visualization and routing client tool (bring your own endpoints)",
       "Native iOS 27 & macOS 27 Liquid Glass UI for iPhone, iPhone Duo, iPad, and Mac",
       "Supports 19 protocols including VLESS, VMess, Trojan, Shadowsocks, Hysteria2, MASQUE, TUIC v5, WireGuard, IKEv2, IPsec, OpenVPN, SSH, and Tor (.onion)",
+      "One-step universal subscription & config auto-setup (URI / Base64, Clash & Mihomo YAML, sing-box JSON, OpenVPN .ovpn, WireGuard .conf, .superray) with automatic Profile-Title & Subscription-Userinfo traffic quota sync",
       "macOS Per-App Global VPN targeting specific desktop applications and child processes",
       "Multi-country IP split-routing with automatic local IP detection and Xray JSON / Clash YAML / .list rule-set imports",
       "4-strategy flat Load Balancer (Round-Robin, Least-Ping, Least-Load, Concurrent Bandwidth Aggregation)",
@@ -89,7 +90,11 @@ export default {
     "uiAutoIpRecommend": "Detected IP region (Suggested, never forced)",
     "uiClickFlagsHint": "Click flags on the left to preview live routing:",
     "exploreRoutingCta": "Explore Smart Routing",
-    "exploreMacCta": "Explore macOS Pro"
+    "exploreMacCta": "Explore macOS Pro",
+    "uiControlCenterTitle": "Control Center",
+    "uiControlCenterSub": "1-Tap Silent Connect",
+    "uiTunnelVerdict": "Tunnel (utun)",
+    "uiBlockedVerdict": "Blocked"
   },
   "hero": {
     "badge": "SuperRay v1.0.0",
@@ -152,7 +157,7 @@ export default {
       ],
       [
         "Server / Node Source",
-        "100% user-configured (self-hosted VPS, corporate gateway, or 3rd-party URI/QR)",
+        "100% user-configured (self-hosted VPS, corporate gateway, universal subscription URL, or URI/QR)",
         "Closed vendor-operated server pool only"
       ],
       [
@@ -182,9 +187,9 @@ export default {
       "cards": [
         {
           "key": "create",
-          "title": "Guided Manual Creation & Instant Import",
-          "desc": "Build any of the 19 protocols via Basic, Advanced, or raw JSON editors with inline parameter explanations, or import via URI and QR scan.",
-          "tags": "Basic · Advanced · JSON · URI / QR"
+          "title": "One-Step Subscriptions & Guided Manual Creation",
+          "desc": "Paste any subscription URL (Base64, Clash / Mihomo YAML, sing-box JSON, .ovpn, .conf) to auto-configure nodes and sync traffic quotas, scan QR codes, or build any of the 19 protocols via Basic, Advanced, and JSON forms.",
+          "tags": "Subscriptions (Clash · sing-box · Base64) · URI / QR · Basic / Advanced / JSON"
         },
         {
           "key": "nodes",
@@ -199,7 +204,8 @@ export default {
           "tags": "Local Network → DNS → Port → Handshake"
         }
       ]
-    }
+    },
+    "compareHeading": "Client Tool vs. Commercial VPN Services"
   },
   "bento": {
     "eyebrow": "Engineered for Power & Clarity",
@@ -273,7 +279,7 @@ export default {
   "protocols": {
     "eyebrow": "Universal Protocol Compatibility",
     "title": "19 Protocols & Load Balancing",
-    "subtitle": "Create endpoints manually with guided parameter hints (Basic & Advanced views), paste standard share URIs, or scan QR codes via camera or macOS screen capture.",
+    "subtitle": "Auto-configure entire subscriptions in one tap (Base64, Clash / Mihomo YAML, sing-box JSON, .ovpn, WireGuard .conf with automatic quota & expiry sync), scan QR codes via camera or Mac screen, or build manually with inline parameter hints.",
     "groups": [
       {
         "title": "Modern TLS & Stealth Transports",
@@ -349,7 +355,8 @@ export default {
     "supportLabel": "User Feedback & Support",
     "routingFormatsLabel": "Compatible Rule Formats",
     "dataPolicyLabel": "Privacy & Data Architecture",
-    "dataPolicyValue": "100% Local · Zero Logs · Zero Data Trading"
+    "dataPolicyValue": "100% Local · Zero Logs · Zero Data Trading",
+    "subFormatsLabel": "Subscription & Config Formats"
   },
   "oss": {
     "outerCaption": "Integrates verified open-source protocol components locally.",
@@ -385,6 +392,10 @@ export default {
       {
         "q": "Which third-party split-routing rule formats can I import?",
         "a": "In addition to visual multi-country IP split-routing with automatic local IP country recommendation, SuperRay natively imports Xray Routing JSON objects, Clash YAML rules and rule-providers, Surge .list / .conf rule sets, and one-tap superray://routing quick links."
+      },
+      {
+        "q": "Can SuperRay automatically configure third-party subscription links and formats?",
+        "a": "Yes. Paste any compatible subscription URL or file — including Base64 / mixed multi-protocol links, Clash & Mihomo YAML, sing-box JSON, OpenVPN (.ovpn), WireGuard (.conf), or .superray — and SuperRay automatically parses all supported endpoints, extracts group names (Profile-Title), syncs traffic quotas and expiry dates (Subscription-Userinfo), and schedules periodic updates locally."
       },
       {
         "q": "Which network protocols are supported out of the box?",
@@ -497,8 +508,8 @@ export default {
         "desc": "StoreKit 2 activates your device seat automatically. Enable AES-256-GCM encrypted iCloud sync if you want configs shared across your devices."
       },
       {
-        "title": "Add Your Own Endpoint & Connect",
-        "desc": "Paste a share link, scan a QR code, or create a node manually, choose your IP split-routing regions, and connect locally."
+        "title": "Import Subscription or Endpoint & Connect",
+        "desc": "Paste a subscription URL (Base64, Clash YAML, sing-box JSON, .ovpn, .conf), scan a QR code, or create a node manually, choose your IP split-routing regions, and connect locally."
       }
     ]
   }

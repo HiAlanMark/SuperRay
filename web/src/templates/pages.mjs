@@ -99,7 +99,8 @@ export function renderHomePage(localeMeta, t) {
             <p class="lead-prose" style="margin-bottom:22px;">${escapeHtml(t.bento.cards[1].body)}</p>
 
             <div class="bezel-board" style="margin-bottom:16px;">
-              <img src="/assets/screenshots/wide-routing-light.png" alt="SuperRay Split-Routing" width="1400" height="646" loading="lazy">
+              <img class="shot-light" src="/assets/screenshots/wide-routing-light.png" alt="SuperRay Split-Routing" width="1500" height="1290" loading="lazy">
+              <img class="shot-dark" src="/assets/screenshots/wide-routing-dark.png" alt="SuperRay Split-Routing Dark" width="1500" height="1290" loading="lazy">
             </div>
 
             <a class="chapter-link" href="${routingHref}">
@@ -187,7 +188,8 @@ export function renderHomePage(localeMeta, t) {
             </div>
           </div>
           <div class="bezel-board" data-reveal style="--reveal-delay:90ms;">
-            <img src="/assets/screenshots/brand-overview-board.png" alt="SuperRay App Icons" width="1600" height="900" loading="lazy">
+            <img class="shot-light" src="/assets/screenshots/brand-overview-board.png" alt="SuperRay App Icons" width="1600" height="900" loading="lazy">
+            <img class="shot-dark" src="/assets/screenshots/brand-overview-board-dark.png" alt="SuperRay App Icons Dark" width="1600" height="900" loading="lazy">
           </div>
         </div>
       </div>
@@ -391,6 +393,9 @@ export function renderArchitecturePage(localeMeta, t) {
     <!-- 4. Tool vs. Commercial VPN Comparison -->
     <section class="editorial-band">
       <div class="wrap">
+        <div style="max-width:680px;margin-bottom:24px;" data-reveal>
+          <h2 class="display-h2">${escapeHtml(t.arch.compareHeading || t.arch.title)}</h2>
+        </div>
         <div class="clean-table-wrap" data-reveal>
           <table class="clean-table">
             <thead>
@@ -450,7 +455,8 @@ export function renderRoutingPage(localeMeta, t) {
             <p class="lead-prose" style="margin-bottom:22px;">${escapeHtml(t.bento.cards[1].body)}</p>
 
             <div class="bezel-board">
-              <img src="/assets/screenshots/wide-routing-light.png" alt="SuperRay Split-Routing" width="1400" height="646">
+              <img class="shot-light" src="/assets/screenshots/wide-routing-light.png" alt="SuperRay Split-Routing" width="1500" height="1290">
+              <img class="shot-dark" src="/assets/screenshots/wide-routing-dark.png" alt="SuperRay Split-Routing Dark" width="1500" height="1290">
             </div>
           </div>
 
@@ -468,8 +474,8 @@ export function renderRoutingPage(localeMeta, t) {
       <div class="wrap">
         <div class="routing-simulator-grid" id="routing-simulator" data-reveal
              data-verdict-direct="${escapeHtml(t.pages.uiDirect)}"
-             data-verdict-proxy="Tunnel (utun)"
-             data-verdict-blocked="Blocked">
+             data-verdict-proxy="${escapeHtml(t.pages.uiTunnelVerdict || 'Tunnel (utun)')}"
+             data-verdict-blocked="${escapeHtml(t.pages.uiBlockedVerdict || 'Blocked')}">
           <div class="sr-surface-group" style="padding:22px;">
             <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:14px;">
               <strong style="font-size:15.5px;">${escapeHtml(t.pages.uiByRegion)}</strong>
@@ -560,8 +566,8 @@ export function renderRoutingPage(localeMeta, t) {
                   <img src="/assets/logo-mark.svg" alt="" style="width:22px;">
                 </span>
                 <div>
-                  <div style="font-size:13.8px;font-weight:640;">Control Center</div>
-                  <div style="font-size:12px;color:var(--ink-2);">1-Tap Silent Connect</div>
+                  <div style="font-size:13.8px;font-weight:640;">${escapeHtml(t.pages.uiControlCenterTitle || 'Control Center')}</div>
+                  <div style="font-size:12px;color:var(--ink-2);">${escapeHtml(t.pages.uiControlCenterSub || '1-Tap Silent Connect')}</div>
                 </div>
               </div>
               <button class="ios-switch" type="button" role="switch" aria-checked="true" data-standalone-switch aria-label="Control Center"></button>
@@ -830,6 +836,7 @@ export function renderDownloadPage(localeMeta, t) {
               <div><dt>${escapeHtml(t.specs.languagesLabel)}</dt><dd>${escapeHtml(t.specs.languagesValue)}</dd></div>
               <div><dt>${escapeHtml(t.specs.techProviderLabel)}</dt><dd>${TECH_PROVIDER_LEGAL}</dd></div>
               <div><dt>${escapeHtml(t.specs.supportLabel)}</dt><dd><a href="mailto:${SUPPORT_EMAIL}" style="color:var(--accent);">${SUPPORT_EMAIL}</a></dd></div>
+              <div><dt>${escapeHtml(t.specs.subFormatsLabel || 'Subscription Formats')}</dt><dd class="mono">URI / Base64 · Clash · sing-box · .ovpn · .conf</dd></div>
               <div><dt>${escapeHtml(t.specs.routingFormatsLabel)}</dt><dd class="mono">Xray · Clash · .list</dd></div>
               <div><dt>${escapeHtml(t.specs.dataPolicyLabel)}</dt><dd>${escapeHtml(t.specs.dataPolicyValue)}</dd></div>
             </dl>

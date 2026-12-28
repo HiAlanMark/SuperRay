@@ -48,8 +48,10 @@ const requiredRootFiles = [
   'assets/screenshots/wide-connect-light.png',
   'assets/screenshots/wide-connect-dark.png',
   'assets/screenshots/wide-routing-light.png',
+  'assets/screenshots/wide-routing-dark.png',
   'assets/screenshots/ios27-appearances-board.png',
-  'assets/screenshots/brand-overview-board.png'
+  'assets/screenshots/brand-overview-board.png',
+  'assets/screenshots/brand-overview-board-dark.png'
 ];
 
 for (const rel of requiredRootFiles) {
@@ -75,6 +77,7 @@ for (const loc of LOCALES_META) {
     assert(html.includes('service@superray.net'), `${rel}: missing service@superray.net`);
     assert(!html.includes('undefined'), `${rel}: literal "undefined" leaked into HTML`);
     assert(!html.includes('OneXray') && !html.includes('One Xray'), `${rel}: forbidden OneXray`);
+    assert(!html.includes('Partout') && !html.includes('GPL-3.0'), `${rel}: forbidden GPL-3.0 / Partout reference`);
     assert(!html.includes('Super Ray'), `${rel}: forbidden spaced "Super Ray"`);
     assert(!html.includes('运营公司') && !html.includes('營運公司'), `${rel}: forbidden "运营公司"`);
     assert(!html.includes('148.135.'), `${rel}: forbidden real IP leaked in HTML`);

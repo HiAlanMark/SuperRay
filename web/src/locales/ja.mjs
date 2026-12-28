@@ -1,13 +1,14 @@
 export default {
   "seo": {
     "title": "SuperRay 公式サイト — iPhone・iPad・Mac 向けネイティブプロトコル接続＆IPスプリットルーティングツール",
-    "description": "SuperRay は iPhone、iPhone Duo、iPad、macOS 向けに設計された iOS 27 / macOS 27 Liquid Glass ネイティブのネットワークプロトコル可視化・IP分流クライアントツールです。19種類のプロトコル、macOS アプリ別グローバルVPN、4モード負荷分散、Clash / Xray ルール取込に対応。100%ローカル動作・ゼロログ・ノード提供なしの純粋なクライアントツールです。",
+    "description": "SuperRay は iPhone、iPhone Duo、iPad、macOS 向けに設計された iOS 27 / macOS 27 Liquid Glass ネイティブのネットワークプロトコル可視化・IP分流クライアントツールです。19種類のプロトコル、全形式サブスクリプション自動設定（Base64、Clash YAML、sing-box JSON、.ovpn、.conf）、macOS アプリ別グローバルVPN、4モード負荷分散、Clash / Xray ルール取込に対応。100%ローカル動作・ゼロログ。",
     "keywords": "SuperRay, Apple ネットワーククライアント, プロトコル分流ツール, macOS アプリ別VPN, IPスプリットルーティング, VLESS, WireGuard, Hysteria2, IKEv2, OpenVPN, Tor, Clash ルール, Xray, Liquid Glass",
     "orgDescription": "Dcom Group Limited は、Apple プラットフォーム向けネイティブプロトコル可視化・ルーティングツール SuperRay の技術提供元（ソフトウェア開発元）です。",
     "featureList": [
       "純粋なローカルプロトコル可視化・ルーティング管理クライアントツール（サーバー・回線の販売や中継は一切なし）",
       "iOS 27 / macOS 27 Liquid Glass ネイティブ設計（iPhone・iPhone Duo・iPad・Mac 対応）",
       "VLESS、VMess、Trojan、Shadowsocks、Hysteria2、MASQUE、TUIC v5、WireGuard、IKEv2、IPsec、OpenVPN、SSH、Tor など19プロトコル対応",
+      "全形式サブスクリプション＆設定のワンステップ自動構成（URI / Base64、Clash & Mihomo YAML、sing-box JSON、OpenVPN .ovpn、WireGuard .conf、.superray）と通信量・有効期限の自動同期",
       "macOS 指定アプリ別グローバルVPN（選択したアプリと子プロセスのみをトンネル経由に制御）",
       "複数国IPスプリットルーティング（現在地IP自動推薦、Xray JSON / Clash YAML / .list ルールインポート対応）",
       "4戦略フラット負荷分散（ラウンドロビン、Google 204 最小遅延、最小負荷、同時リクエスト帯域集約）",
@@ -89,7 +90,11 @@ export default {
     "uiAutoIpRecommend": "現在地IPの国を自動推薦（強制選択なし）",
     "uiClickFlagsHint": "左側の国旗をクリックして経路判定をプレビュー：",
     "exploreRoutingCta": "IP分流の詳細を見る",
-    "exploreMacCta": "macOS Pro を見る"
+    "exploreMacCta": "macOS Pro を見る",
+    "uiControlCenterTitle": "コントロールセンター",
+    "uiControlCenterSub": "アプリを開かずワンタップ接続",
+    "uiTunnelVerdict": "トンネル (utun)",
+    "uiBlockedVerdict": "遮断済み"
   },
   "hero": {
     "badge": "SuperRay v1.0.0",
@@ -152,7 +157,7 @@ export default {
       ],
       [
         "接続先サーバー",
-        "100% ユーザー自身が構築・取得したノード（URI / QR / 手動設定）",
+        "100% ユーザー自身が構築・取得したノードやサブスクURL（Clash / sing-box / Base64 / QR）",
         "事業者が運用する固定サーバー群のみ"
       ],
       [
@@ -182,9 +187,9 @@ export default {
       "cards": [
         {
           "key": "create",
-          "title": "ガイド付き手動作成＆ワンタップ取込",
-          "desc": "19プロトコルすべてで基本・詳細・JSON編集と項目ヘルプに対応。共有リンク貼り付けやカメラ／Mac画面QRスキャンにも即座に対応します。",
-          "tags": "Basic · Advanced · JSON · URI / QR"
+          "title": "全形式サブスク自動設定＆ガイド付き手動作成",
+          "desc": "サブスクリプションURL（Base64、Clash / Mihomo YAML、sing-box JSON、.ovpn、.conf）を貼り付けるだけでノード解析と通信量同期を自動完了。カメラ／Mac画面QR読取や19プロトコルの基本・詳細・JSON手動作成にも対応します。",
+          "tags": "自動サブスク (Clash · sing-box · Base64) · QR · Basic / Advanced / JSON"
         },
         {
           "key": "nodes",
@@ -199,7 +204,8 @@ export default {
           "tags": "ローカル通信 → DNS → ポート → 認証ハンドシェイク"
         }
       ]
-    }
+    },
+    "compareHeading": "純クライアントツールと商用VPNサービスの違い"
   },
   "bento": {
     "eyebrow": "プロ仕様の深さと Apple の美意識",
@@ -273,7 +279,7 @@ export default {
   "protocols": {
     "eyebrow": "マルチプロトコル互換マトリクス",
     "title": "19種類のプロトコル＆負荷分散",
-    "subtitle": "共有URIやQRコード（カメラ／Mac画面スキャン）からの取込はもちろん、基本設定と詳細設定を備えたパラメータ解説付きの手動作成フォームを全形式で提供します。",
+    "subtitle": "Base64、Clash / Mihomo YAML、sing-box JSON、.ovpn、WireGuard .conf 等のサブスクリプションURLからワンタップで自動設定・通信量同期が可能。カメラ／Mac画面QR読取や解説付き手動作成フォームも完備しています。",
     "groups": [
       {
         "title": "モダン TLS・高耐性トランスポート",
@@ -349,7 +355,8 @@ export default {
     "supportLabel": "サポート窓口",
     "routingFormatsLabel": "対応ルール形式",
     "dataPolicyLabel": "データ・プライバシー方針",
-    "dataPolicyValue": "100% ローカル動作 · ログ保存ゼロ · データ取引ゼロ"
+    "dataPolicyValue": "100% ローカル動作 · ログ保存ゼロ · データ取引ゼロ",
+    "subFormatsLabel": "対応サブスク・設定形式"
   },
   "oss": {
     "outerCaption": "下位プロトコル互換実装において一部オープンソースコンポーネントを使用しています。",
@@ -385,6 +392,10 @@ export default {
       {
         "q": "Clash や Xray のルーティングルールをインポートできますか？",
         "a": "はい。複数国IPスプリットルーティングに加え、Xray Routing JSON、Clash YAML（rules / rule-providers）、Surge .list / .conf、および superray://routing クイックリンクのインポートに標準対応しています。"
+      },
+      {
+        "q": "サブスクリプションURLを入力するだけで自動的に設定されますか？",
+        "a": "はい。Base64 混合リンク、Clash / Mihomo YAML、sing-box JSON、OpenVPN (.ovpn)、WireGuard (.conf)、.superray などあらゆる形式のサブスクURLや設定ファイルを貼り付けるだけで、対応ノードの抽出、プロファイル名（Profile-Title）、データ残量・有効期限（Subscription-Userinfo）、定期自動更新まで端末内で自動構成されます。"
       },
       {
         "q": "速度テスト（レイテンシ計測）はどのような方式ですか？",
@@ -497,8 +508,8 @@ export default {
         "desc": "StoreKit 2 が自動的に正規シートを認証。必要に応じて AES-256-GCM 暗号化 iCloud 同期をオンにできます。"
       },
       {
-        "title": "ご自身のノードを追加して接続",
-        "desc": "URI貼り付け・QR読み取り・手動フォームで接続先を設定し、IP分流地域を選んでローカル接続を開始します。"
+        "title": "サブスクまたは独自ノードを追加して接続",
+        "desc": "サブスクリプションURL（Base64、Clash YAML、sing-box JSON、.ovpn、.conf）の貼付、QRスキャン、または手動入力で接続先を設定し、IP分流地域を選んで接続します。"
       }
     ]
   }

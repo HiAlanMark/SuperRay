@@ -1,13 +1,14 @@
 export default {
   "seo": {
     "title": "SuperRay — Herramienta Cliente Nativa de Protocolos y Enrutamiento IP para iPhone, iPad y Mac",
-    "description": "SuperRay es una herramienta cliente nativa de visualización de protocolos de red y enrutamiento dividido por IP con diseño Liquid Glass de iOS 27 / macOS 27 para iPhone, iPhone Duo, iPad y Mac. Compatible con 19 protocolos, VPN Global por App en macOS, balanceador de 4 modos y reglas Clash / Xray. 100% local y cero registros.",
+    "description": "SuperRay es una herramienta cliente nativa de visualización de protocolos de red y enrutamiento dividido por IP con diseño Liquid Glass de iOS 27 / macOS 27 para iPhone, iPhone Duo, iPad y Mac. Compatible con 19 protocolos, autoconfiguración universal de suscripciones (Base64, Clash YAML, sing-box JSON, .ovpn, .conf), VPN Global por App en macOS y reglas Clash / Xray. 100% local y cero registros.",
     "keywords": "SuperRay, cliente de red Apple, herramienta de enrutamiento, VPN por aplicación macOS, split routing IP, VLESS, WireGuard, Hysteria2, IKEv2, OpenVPN, Tor, reglas Clash, Xray, Liquid Glass",
     "orgDescription": "Dcom Group Limited es el Proveedor tecnológico y desarrollador de software de SuperRay, herramienta cliente nativa de visualización de protocolos y enrutamiento para dispositivos Apple.",
     "featureList": [
       "Herramienta cliente 100% local de visualización de protocolos y enrutamiento (use sus propios servidores; no vendemos nodos)",
       "Interfaz nativa iOS 27 y macOS 27 Liquid Glass para iPhone, iPhone Duo, iPad y Mac",
       "Soporte para 19 protocolos: VLESS, VMess, Trojan, Shadowsocks, Hysteria2, MASQUE, TUIC v5, WireGuard, IKEv2, IPsec, OpenVPN, SSH y Tor (.onion)",
+      "Autoconfiguración universal de suscripciones en un paso (URI / Base64, Clash y Mihomo YAML, sing-box JSON, OpenVPN .ovpn, WireGuard .conf, .superray) con sincronización automática de cuotas y vencimiento",
       "VPN Global por Aplicación en macOS (enruta exclusivamente las apps elegidas y sus subprocesos)",
       "Enrutamiento dividido por IP multipaís con detección automática e importación de Xray JSON, Clash YAML y .list",
       "Balanceador de carga profesional de 4 estrategias (Round-Robin, Menor Ping 204, Menor Carga, Agregación de Ancho de Banda)",
@@ -89,7 +90,11 @@ export default {
     "uiAutoIpRecommend": "País IP sugerido (Nunca forzado)",
     "uiClickFlagsHint": "Pulse las banderas a la izquierda para simular la ruta:",
     "exploreRoutingCta": "Ver Enrutamiento Inteligente",
-    "exploreMacCta": "Ver macOS Pro"
+    "exploreMacCta": "Ver macOS Pro",
+    "uiControlCenterTitle": "Centro de Control",
+    "uiControlCenterSub": "Conexión Silenciosa en 1 Toque",
+    "uiTunnelVerdict": "Túnel (utun)",
+    "uiBlockedVerdict": "Bloqueado"
   },
   "hero": {
     "badge": "SuperRay v1.0.0",
@@ -152,7 +157,7 @@ export default {
       ],
       [
         "Origen de Nodos",
-        "100% configurado por el usuario (VPS propio, empresa, URI/QR)",
+        "100% configurado por el usuario (VPS propio, empresa, URL de suscripción universal o URI/QR)",
         "Red cerrada propiedad del proveedor"
       ],
       [
@@ -182,9 +187,9 @@ export default {
       "cards": [
         {
           "key": "create",
-          "title": "Creación Manual Guiada e Importación Instantánea",
-          "desc": "Formularios Básico, Avanzado y JSON con ayuda contextual para los 19 protocolos, además de importación mediante enlaces URI y escaneo QR.",
-          "tags": "Basic · Advanced · JSON · URI / QR"
+          "title": "Autoconfiguración de Suscripciones y Creación Guiada",
+          "desc": "Pegue cualquier enlace de suscripción (Base64, Clash / Mihomo YAML, sing-box JSON, .ovpn, .conf) para configurar nodos y cuotas automáticamente, escanee códigos QR o edite los 19 protocolos en vistas Básica, Avanzada y JSON.",
+          "tags": "Suscripciones (Clash · sing-box · Base64) · QR · Basic / Advanced / JSON"
         },
         {
           "key": "nodes",
@@ -199,7 +204,8 @@ export default {
           "tags": "Red Local → DNS → Puerto → Handshake"
         }
       ]
-    }
+    },
+    "compareHeading": "Herramienta Cliente vs. Servicios VPN Comerciales"
   },
   "bento": {
     "eyebrow": "Ingeniería Profunda y Diseño Apple",
@@ -273,7 +279,7 @@ export default {
   "protocols": {
     "eyebrow": "Matriz Universal de Protocolos",
     "title": "19 Protocolos y Balanceador",
-    "subtitle": "Importe enlaces o códigos QR, o cree configuraciones manuales completas con modos Básico y Avanzado y ayuda contextual en cada parámetro.",
+    "subtitle": "Configure suscripciones completas en un toque (Base64, Clash / Mihomo YAML, sing-box JSON, .ovpn, WireGuard .conf con sincronización de cuota de tráfico), escanee QR por cámara o pantalla en Mac, o cree nodos manualmente con ayuda contextual.",
     "groups": [
       {
         "title": "TLS Moderno y Transportes Avanzados",
@@ -349,7 +355,8 @@ export default {
     "supportLabel": "Soporte y Comentarios",
     "routingFormatsLabel": "Formatos de Reglas",
     "dataPolicyLabel": "Política de Datos",
-    "dataPolicyValue": "100% Local · Cero Registros · Sin Venta de Datos"
+    "dataPolicyValue": "100% Local · Cero Registros · Sin Venta de Datos",
+    "subFormatsLabel": "Formatos de Suscripción"
   },
   "oss": {
     "outerCaption": "Integra localmente componentes verificados de código abierto para compatibilidad de protocolos.",
@@ -385,6 +392,10 @@ export default {
       {
         "q": "¿Puedo importar reglas de enrutamiento de Clash o Xray?",
         "a": "Sí. SuperRay importa de forma nativa configuraciones Xray Routing JSON, reglas y rule-providers de Clash YAML, listas Surge .list / .conf y enlaces rápidos superray://routing."
+      },
+      {
+        "q": "¿Puede SuperRay configurar automáticamente enlaces de suscripción de terceros?",
+        "a": "Sí. Pegue cualquier URL o archivo de suscripción compatible — incluyendo enlaces mixtos Base64, Clash y Mihomo YAML, sing-box JSON, OpenVPN (.ovpn), WireGuard (.conf) o .superray — y SuperRay analizará localmente todos los nodos, extraerá el nombre del grupo (Profile-Title), sincronizará cuotas de tráfico y vencimiento (Subscription-Userinfo) y programará actualizaciones periódicas."
       },
       {
         "q": "¿Cómo mide SuperRay la latencia real?",
@@ -497,8 +508,8 @@ export default {
         "desc": "StoreKit 2 activa su licencia al instante. Active iCloud cifrado con AES-256-GCM si desea sincronizar ajustes entre sus equipos."
       },
       {
-        "title": "Añada Su Propio Nodo y Conecte",
-        "desc": "Pegue un enlace, escanee un QR o cree su servidor manualmente, elija los países de enrutamiento IP y conecte localmente."
+        "title": "Importe Su Suscripción o Nodo y Conecte",
+        "desc": "Pegue un enlace de suscripción (Base64, Clash YAML, sing-box JSON, .ovpn, .conf), escanee un QR o cree su servidor manualmente, elija los países de enrutamiento IP y conecte localmente."
       }
     ]
   }

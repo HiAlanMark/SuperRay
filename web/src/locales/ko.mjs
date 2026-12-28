@@ -1,13 +1,14 @@
 export default {
   "seo": {
     "title": "SuperRay 공식 웹사이트 — iPhone · iPad · Mac 네이티브 프로토콜 연결 및 IP 스플릿 라우팅 클라이언트 도구",
-    "description": "SuperRay는 iPhone, iPhone Duo, iPad 및 macOS용으로 설계된 iOS 27 / macOS 27 Liquid Glass 네이티브 네트워크 프로토콜 시각화 및 IP 분할 라우팅 클라이언트 도구입니다. 19가지 프로토콜, macOS 앱별 글로벌 VPN, 4모드 로드 밸런서, Clash / Xray 규칙 가져오기를 지원하며 100% 로컬에서 실행됩니다.",
+    "description": "SuperRay는 iPhone, iPhone Duo, iPad 및 macOS용으로 설계된 iOS 27 / macOS 27 Liquid Glass 네이티브 네트워크 프로토콜 시각화 및 IP 분할 라우팅 클라이언트 도구입니다. 19가지 프로토콜, 통합 구독 자동 설정(Base64, Clash YAML, sing-box JSON, .ovpn, .conf), macOS 앱별 글로벌 VPN, 4모드 로드 밸런서, Clash / Xray 규칙 가져오기를 지원하며 100% 로컬에서 실행됩니다.",
     "keywords": "SuperRay, Apple 네트워크 클라이언트, 프로토콜 라우팅 도구, macOS 앱별 VPN, IP 분할 라우팅, VLESS, WireGuard, Hysteria2, IKEv2, OpenVPN, Tor, Clash 규칙, Xray, Liquid Glass",
     "orgDescription": "Dcom Group Limited는 Apple 플랫폼용 네이티브 프로토콜 시각화 및 라우팅 클라이언트 도구인 SuperRay의 기술 제공사(소프트웨어 개발사)입니다.",
     "featureList": [
       "순수 로컬 프로토콜 시각화 및 라우팅 클라이언트 도구 (노드 및 중계 회선 미제공, 사용자 직접 구성)",
       "iOS 27 및 macOS 27 Liquid Glass 네이티브 인터페이스 (iPhone, iPhone Duo, iPad, Mac 완벽 대응)",
       "VLESS, VMess, Trojan, Shadowsocks, Hysteria2, MASQUE, TUIC v5, WireGuard, IKEv2, IPsec, OpenVPN, SSH, Tor 등 19종 프로토콜 지원",
+      "통합 구독 및 설정 원스텝 자동 구성 (URI / Base64, Clash & Mihomo YAML, sing-box JSON, OpenVPN .ovpn, WireGuard .conf, .superray) 및 트래픽 할당량·만료일 자동 동기화",
       "macOS 지정 앱별 글로벌 VPN (선택한 앱과 하위 프로세스만 터널로 라우팅)",
       "다국가 IP 스플릿 라우팅 (현재 IP 국가 자동 추천 및 Xray JSON / Clash YAML / .list 규칙 가져오기)",
       "4전략 플랫 로드 밸런서 (라운드 로빈, Google 204 최소 지연, 최소 부하, 동시 요청 대역폭 집약)",
@@ -89,7 +90,11 @@ export default {
     "uiAutoIpRecommend": "현재 IP 국가 추천 (강제 선택 없음)",
     "uiClickFlagsHint": "왼쪽 국기를 클릭해 실시간 경로를 미리 확인하세요:",
     "exploreRoutingCta": "스마트 라우팅 보기",
-    "exploreMacCta": "macOS Pro 보기"
+    "exploreMacCta": "macOS Pro 보기",
+    "uiControlCenterTitle": "제어 센터 빠른 토글",
+    "uiControlCenterSub": "앱 실행 없이 원탭 즉시 연결",
+    "uiTunnelVerdict": "터널 (utun)",
+    "uiBlockedVerdict": "차단됨"
   },
   "hero": {
     "badge": "SuperRay v1.0.0",
@@ -152,7 +157,7 @@ export default {
       ],
       [
         "서버 / 노드 출처",
-        "100% 사용자 직접 설정 (자체 서버, 사내 게이트웨이, URI/QR)",
+        "100% 사용자 직접 설정 (자체 서버, 사내 게이트웨이, 통합 구독 URL 및 URI/QR)",
         "공급업체가 운영하는 폐쇄형 서버 풀"
       ],
       [
@@ -182,9 +187,9 @@ export default {
       "cards": [
         {
           "key": "create",
-          "title": "가이드형 수동 생성 및 즉시 가져오기",
-          "desc": "19종 프로토콜의 기본·고급·JSON 편집과 항목별 도움말을 제공하며, 링크 붙여넣기 및 카메라/Mac 화면 QR 스캔을 지원합니다.",
-          "tags": "Basic · Advanced · JSON · URI / QR"
+          "title": "통합 구독 자동 설정 및 가이드형 수동 생성",
+          "desc": "구독 URL(Base64, Clash / Mihomo YAML, sing-box JSON, .ovpn, .conf)만 붙여넣으면 노드 파싱과 트래픽 할당량 동기화를 자동 완료하며, 카메라/Mac 화면 QR 스캔과 19종 프로토콜의 기본·고급·JSON 수동 생성을 지원합니다.",
+          "tags": "통합 구독 (Clash · sing-box · Base64) · QR · Basic / Advanced / JSON"
         },
         {
           "key": "nodes",
@@ -199,7 +204,8 @@ export default {
           "tags": "로컬 네트워크 → DNS → 포트 → 핸드셰이크"
         }
       ]
-    }
+    },
+    "compareHeading": "순수 클라이언트 도구와 상용 VPN 서비스 비교"
   },
   "bento": {
     "eyebrow": "엔지니어링 깊이와 Apple 디자인",
@@ -273,7 +279,7 @@ export default {
   "protocols": {
     "eyebrow": "범용 멀티 프로토콜 매트릭스",
     "title": "19종 프로토콜 및 로드 밸런서",
-    "subtitle": "공유 링크 및 QR 코드(카메라 / Mac 화면 스캔) 가져오기는 물론, 기본/고급 파라미터 도움말이 포함된 수동 노드 생성 폼을 지원합니다.",
+    "subtitle": "Base64, Clash / Mihomo YAML, sing-box JSON, .ovpn, WireGuard .conf 구독 URL을 원탭으로 자동 구성하고 데이터 사용량을 동기화하며, QR 스캔(카메라 / Mac 화면) 및 항목별 도움말이 포함된 수동 생성 폼을 지원합니다.",
     "groups": [
       {
         "title": "모던 TLS 및 스텔스 전송",
@@ -349,7 +355,8 @@ export default {
     "supportLabel": "고객 피드백 이메일",
     "routingFormatsLabel": "호환 라우팅 규칙",
     "dataPolicyLabel": "개인정보 및 데이터 정책",
-    "dataPolicyValue": "100% 로컬 실행 · 무로그 · 데이터 거래 제로"
+    "dataPolicyValue": "100% 로컬 실행 · 무로그 · 데이터 거래 제로",
+    "subFormatsLabel": "지원 구독 및 설정 형식"
   },
   "oss": {
     "outerCaption": "하위 프로토콜 호환 구현에 검증된 오픈소스 프로젝트가 일부 포함됩니다.",
@@ -385,6 +392,10 @@ export default {
       {
         "q": "Clash 또는 Xray 라우팅 규칙 파일을 가져올 수 있나요?",
         "a": "네. 다국가 IP 분할 라우팅 외에도 Xray Routing JSON, Clash YAML 규칙 및 rule-providers, Surge .list / .conf, superray://routing 빠른 링크 가져오기를 기본 지원합니다."
+      },
+      {
+        "q": "구독 링크를 입력하면 노드가 자동으로 구성되나요?",
+        "a": "네. Base64 혼합 링크, Clash / Mihomo YAML, sing-box JSON, OpenVPN (.ovpn), WireGuard (.conf), .superray 등 다양한 구독 URL이나 파일을 입력하면 SuperRay가 로컬에서 자동으로 노드를 파싱하고 프로필 이름(Profile-Title), 데이터 할당량 및 만료일(Subscription-Userinfo), 주기적 자동 갱신까지 한 번에 설정합니다."
       },
       {
         "q": "속도(지연 시간) 측정은 어떻게 이루어지나요?",
@@ -497,8 +508,8 @@ export default {
         "desc": "실행 즉시 StoreKit 2가 기기 좌석을 활성화하며, 필요 시 AES-256-GCM 종단간 암호화 iCloud 동기화를 켤 수 있습니다."
       },
       {
-        "title": "자체 노드 추가 및 분할 라우팅 연결",
-        "desc": "링크 붙여넣기, QR 스캔 또는 수동 입력으로 서버를 등록하고 분기할 국가를 선택해 로컬 터널을 연결합니다."
+        "title": "구독 또는 자체 노드 추가 후 연결",
+        "desc": "구독 URL(Base64, Clash YAML, sing-box JSON, .ovpn, .conf) 붙여넣기, QR 스캔 또는 수동 입력으로 노드를 구성하고 분기 국가를 선택해 연결합니다."
       }
     ]
   }

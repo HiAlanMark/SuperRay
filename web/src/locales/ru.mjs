@@ -1,13 +1,14 @@
 export default {
   "seo": {
     "title": "SuperRay — Нативный клиентский инструмент протоколов и IP-маршрутизации для iPhone, iPad и Mac",
-    "description": "SuperRay — нативный клиентский инструмент визуализации сетевых протоколов и раздельной IP-маршрутизации в стиле iOS 27 / macOS 27 Liquid Glass для iPhone, iPhone Duo, iPad и Mac. Поддержка 19 протоколов, Per-App Global VPN на macOS, балансировщик на 4 режима и импорт правил Clash / Xray. 100% локальная работа без логов.",
+    "description": "SuperRay — нативный клиентский инструмент визуализации сетевых протоколов и раздельной IP-маршрутизации в стиле iOS 27 / macOS 27 Liquid Glass для iPhone, iPhone Duo, iPad и Mac. Поддержка 19 протоколов, автонастройки подписок (Base64, Clash YAML, sing-box JSON, .ovpn, .conf), Per-App Global VPN на macOS, балансировщика на 4 режима и правил Clash / Xray. 100% локально без логов.",
     "keywords": "SuperRay, сетевой клиент Apple, маршрутизация протоколов, macOS Per-App VPN, раздельное туннелирование IP, VLESS, WireGuard, Hysteria2, IKEv2, OpenVPN, Tor, правила Clash, Xray, Liquid Glass",
     "orgDescription": "Dcom Group Limited — поставщик технологий и разработчик программного обеспечения SuperRay, нативного инструмента визуализации сетевых протоколов и маршрутизации для платформ Apple.",
     "featureList": [
       "Чистый локальный клиентский инструмент визуализации протоколов и маршрутизации (собственные узлы пользователя, без продажи серверов)",
       "Нативный интерфейс iOS 27 и macOS 27 Liquid Glass для iPhone, iPhone Duo, iPad и Mac",
       "Поддержка 19 протоколов: VLESS, VMess, Trojan, Shadowsocks, Hysteria2, MASQUE, TUIC v5, WireGuard, IKEv2, IPsec, OpenVPN, SSH и Tor (.onion)",
+      "Автоматическая настройка универсальных подписок в один шаг (URI / Base64, Clash и Mihomo YAML, sing-box JSON, OpenVPN .ovpn, WireGuard .conf, .superray) с синхронизацией квот трафика и сроков",
       "Глобальный VPN для выбранных приложений на macOS (Per-App Global VPN с отслеживанием дочерних процессов)",
       "Мультистрановая IP-маршрутизация с автоопределением региона и импортом Xray JSON, Clash YAML и .list",
       "Профессиональный балансировщик нагрузки на 4 режима (Round-Robin, Least-Ping, Least-Load, агрегация полосы)",
@@ -89,7 +90,11 @@ export default {
     "uiAutoIpRecommend": "Рекомендация региона IP (без принуждения)",
     "uiClickFlagsHint": "Нажимайте на флаги слева для проверки маршрута:",
     "exploreRoutingCta": "Подробнее о маршрутизации",
-    "exploreMacCta": "Возможности macOS"
+    "exploreMacCta": "Возможности macOS",
+    "uiControlCenterTitle": "Пункт управления",
+    "uiControlCenterSub": "Подключение в 1 касание",
+    "uiTunnelVerdict": "Туннель (utun)",
+    "uiBlockedVerdict": "Блок"
   },
   "hero": {
     "badge": "SuperRay v1.0.0",
@@ -152,7 +157,7 @@ export default {
       ],
       [
         "Источник узлов",
-        "100% настраивается пользователем (свой VPS, шлюз компании, URI/QR)",
+        "100% настраивается пользователем (свой VPS, шлюз компании, универсальные подписки или URI/QR)",
         "Только закрытый пул серверов провайдера"
       ],
       [
@@ -182,9 +187,9 @@ export default {
       "cards": [
         {
           "key": "create",
-          "title": "Наглядное создание узлов и быстрый импорт",
-          "desc": "Режимы Basic, Advanced и JSON с подсказками к полям для всех 19 протоколов, а также импорт по ссылкам и QR-кодам (камера или экран Mac).",
-          "tags": "Basic · Advanced · JSON · URI / QR"
+          "title": "Автонастройка подписок и наглядное создание узлов",
+          "desc": "Вставьте любую ссылку подписки (Base64, Clash / Mihomo YAML, sing-box JSON, .ovpn, .conf) для автоматической настройки узлов и квот трафика, сканируйте QR-коды или создавайте все 19 протоколов в режимах Basic, Advanced и JSON.",
+          "tags": "Подписки (Clash · sing-box · Base64) · QR · Basic / Advanced / JSON"
         },
         {
           "key": "nodes",
@@ -199,7 +204,8 @@ export default {
           "tags": "Сеть → DNS → Порт → Рукопожатие"
         }
       ]
-    }
+    },
+    "compareHeading": "Клиент-инструмент против коммерческих VPN-сервисов"
   },
   "bento": {
     "eyebrow": "Инженерная мощь и эстетика Apple",
@@ -273,7 +279,7 @@ export default {
   "protocols": {
     "eyebrow": "Универсальная матрица протоколов",
     "title": "19 протоколов и балансировка",
-    "subtitle": "Импортируйте ссылки и QR-коды или создавайте узлы вручную с базовыми и расширенными параметрами и встроенными пояснениями.",
+    "subtitle": "Автоматически импортируйте целые подписки (Base64, Clash / Mihomo YAML, sing-box JSON, .ovpn, WireGuard .conf с синхронизацией лимитов трафика), сканируйте QR-коды с камеры или экрана Mac либо создавайте узлы вручную с подсказками.",
     "groups": [
       {
         "title": "Современный TLS и защита от фильтрации",
@@ -349,7 +355,8 @@ export default {
     "supportLabel": "Поддержка и обратная связь",
     "routingFormatsLabel": "Форматы правил",
     "dataPolicyLabel": "Архитектура приватности",
-    "dataPolicyValue": "100% локально · Без логов · Без продажи данных"
+    "dataPolicyValue": "100% локально · Без логов · Без продажи данных",
+    "subFormatsLabel": "Форматы подписок и конфигов"
   },
   "oss": {
     "outerCaption": "В реализации совместимости протоколов используются проверенные компоненты с открытым кодом.",
@@ -385,6 +392,10 @@ export default {
       {
         "q": "Можно ли импортировать правила маршрутизации из Clash или Xray?",
         "a": "Да. Помимо визуального выбора стран по IP, поддерживается прямой импорт Xray Routing JSON, Clash YAML (rules и rule-providers), списков Surge .list / .conf и быстрых ссылок superray://routing."
+      },
+      {
+        "q": "Может ли SuperRay автоматически настроить стороннюю ссылку подписки?",
+        "a": "Да. Достаточно вставить URL подписки или импортировать файл — включая Base64 / смешанные ссылки, Clash и Mihomo YAML, sing-box JSON, OpenVPN (.ovpn), WireGuard (.conf) или .superray — и SuperRay локально распознает все узлы, извлечёт название профиля (Profile-Title), синхронизирует лимит трафика и срок действия (Subscription-Userinfo) и настроит автообновление."
       },
       {
         "q": "Как измеряется задержка (пинг) узлов?",
@@ -497,8 +508,8 @@ export default {
         "desc": "StoreKit 2 автоматически активирует лицензию. При желании включите синхронизацию iCloud со сквозным шифрованием AES-256-GCM."
       },
       {
-        "title": "Добавьте свой узел и подключитесь",
-        "desc": "Вставьте ссылку, отсканируйте QR-код или заполните форму вручную, выберите регионы IP-маршрутизации и запустите туннель."
+        "title": "Импортируйте подписку или узел и подключитесь",
+        "desc": "Вставьте ссылку подписки (Base64, Clash YAML, sing-box JSON, .ovpn, .conf), отсканируйте QR-код или заполните форму вручную, выберите регионы IP-маршрутизации и запустите туннель."
       }
     ]
   }

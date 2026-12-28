@@ -756,8 +756,30 @@ html:not([data-theme="dark"]) .bezel-ipad .shot-dark { display: none; }
 }
 .bezel-board:hover { transform: translateY(-3px); }
 .bezel-board img { width: 100%; height: auto; }
+html[data-theme="dark"] .bezel-board .shot-light { display: none; }
+html[data-theme="dark"] .bezel-board .shot-dark { display: block; }
+html:not([data-theme="dark"]) .bezel-board .shot-dark { display: none; }
 
-.keynote-hardware-stage { position: relative; }
+.keynote-hardware-stage {
+  position: relative;
+}
+.keynote-hardware-stage::before {
+  content: "";
+  position: absolute;
+  inset: -24px -18px -12px;
+  border-radius: 40px;
+  background: radial-gradient(circle at 56% 42%, rgba(6, 111, 240, 0.10), rgba(0, 214, 232, 0.045) 45%, transparent 72%);
+  pointer-events: none;
+  z-index: 0;
+}
+html[data-theme="dark"] .keynote-hardware-stage::before {
+  background: radial-gradient(circle at 56% 42%, rgba(6, 111, 240, 0.20), rgba(0, 214, 232, 0.08) 45%, transparent 74%);
+}
+.keynote-duo-composition,
+.real-screen-switcher {
+  position: relative;
+  z-index: 1;
+}
 .keynote-duo-composition {
   position: relative;
   display: grid;
@@ -1683,6 +1705,17 @@ html[data-theme="dark"] .route-verdict.direct { color: #4ce072; }
 /* ==========================================================================
    Responsive Breakpoints
    ========================================================================== */
+@media (max-width: 1180px) {
+  .nav-item {
+    padding: 6.5px 10px;
+    font-size: 12.4px;
+  }
+  .header-bar {
+    gap: 8px;
+    padding-left: 16px;
+  }
+}
+
 @media (max-width: 1080px) {
   .primary-nav { display: none; }
   .mobile-menu-btn { display: inline-flex; }
