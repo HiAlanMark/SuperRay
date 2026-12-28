@@ -1,289 +1,274 @@
 export default {
+  "pageSeo": {
+    "home": {
+      "title": "SuperRay — Cliente Nativo Multiprotocolo y Enrutamiento IP para iPhone, iPad y Mac",
+      "description": "SuperRay es un cliente nativo de protocolos de red y enrutamiento dividido por IP para iPhone, iPad y Mac. Admite 19 protocolos, autoconfiguración de suscripciones Clash/sing-box/Base64, VPN por App en macOS y balanceo de 4 modos. 100% local, cero logs."
+    },
+    "architecture": {
+      "title": "Protocolos Compatibles y Arquitectura Local (VLESS, WireGuard, Hysteria2, IKEv2) — SuperRay",
+      "description": "Conozca la arquitectura 100% local de SuperRay, los 19 protocolos compatibles, la importación universal de suscripciones y el diagnóstico de conexión en 4 etapas."
+    },
+    "routing": {
+      "title": "Enrutamiento IP por País, Reglas Clash/Xray y Automatización Wi-Fi — SuperRay",
+      "description": "Divida el tráfico según el país IP de destino, importe reglas Xray JSON, Clash YAML y Surge .list, y cambie automáticamente según red Wi-Fi, móvil o Ethernet."
+    },
+    "macos": {
+      "title": "VPN Global por App en macOS, Monitor de Barra de Menús y Diagnóstico — SuperRay",
+      "description": "Enrute únicamente las aplicaciones macOS elegidas y sus subprocesos por el túnel mientras el resto conecta directo. Incluye monitor en barra de menús, captura HTTP/TLS, probador de rutas, test DNS y lector QR en pantalla."
+    },
+    "privacy": {
+      "title": "Política de Privacidad, Permisos de Apple y Código Abierto — SuperRay",
+      "description": "Transparencia completa sobre la ejecución local sin registros de SuperRay, los permisos del sistema Apple y los componentes de código abierto integrados."
+    },
+    "download": {
+      "title": "Descargar SuperRay para iPhone, iPad y Mac — Pago Único (Hasta 10 Dispositivos)",
+      "description": "Descargue SuperRay en el Apple App Store. Una compra única activa hasta 10 dispositivos personales entre iPhone, iPad y Mac bajo su Apple ID — sin suscripciones ni cuentas."
+    }
+  },
   "seo": {
-    "title": "SuperRay — Herramienta Cliente Nativa de Protocolos y Enrutamiento IP para iPhone, iPad y Mac",
-    "description": "SuperRay es una herramienta cliente nativa de visualización de protocolos de red y enrutamiento dividido por IP con diseño Liquid Glass de iOS 27 / macOS 27 para iPhone, iPhone Duo, iPad y Mac. Compatible con 19 protocolos, autoconfiguración universal de suscripciones (Base64, Clash YAML, sing-box JSON, .ovpn, .conf), VPN Global por App en macOS y reglas Clash / Xray. 100% local y cero registros.",
-    "keywords": "SuperRay, cliente de red Apple, herramienta de enrutamiento, VPN por aplicación macOS, split routing IP, VLESS, WireGuard, Hysteria2, IKEv2, OpenVPN, Tor, reglas Clash, Xray, Liquid Glass",
-    "orgDescription": "Dcom Group Limited es el Proveedor tecnológico y desarrollador de software de SuperRay, herramienta cliente nativa de visualización de protocolos y enrutamiento para dispositivos Apple.",
+    "title": "SuperRay — Cliente Nativo Multiprotocolo y Enrutamiento IP para iPhone, iPad y Mac",
+    "description": "SuperRay es un cliente nativo de protocolos de red y enrutamiento dividido por IP para iPhone, iPad y Mac. Admite 19 protocolos, autoconfiguración de suscripciones Clash/sing-box/Base64, VPN por App en macOS y balanceo de 4 modos. 100% local, cero logs.",
+    "keywords": "SuperRay, cliente de red Apple, cliente proxy macOS iOS, VPN por aplicación macOS, split routing IP, VLESS REALITY, WireGuard, Hysteria2, TUIC, MASQUE, IKEv2, OpenVPN, Tor, suscripción Clash YAML, sing-box JSON, reglas Xray",
+    "orgDescription": "Dcom Group Limited es el Proveedor tecnológico detrás de SuperRay, herramienta cliente nativa multiprotocolo y de enrutamiento IP para dispositivos Apple.",
     "featureList": [
-      "Herramienta cliente 100% local de visualización de protocolos y enrutamiento (use sus propios servidores; no vendemos nodos)",
-      "Interfaz nativa iOS 27 y macOS 27 Liquid Glass para iPhone, iPhone Duo, iPad y Mac",
-      "Soporte para 19 protocolos: VLESS, VMess, Trojan, Shadowsocks, Hysteria2, MASQUE, TUIC v5, WireGuard, IKEv2, IPsec, OpenVPN, SSH y Tor (.onion)",
-      "Autoconfiguración universal de suscripciones en un paso (URI / Base64, Clash y Mihomo YAML, sing-box JSON, OpenVPN .ovpn, WireGuard .conf, .superray) con sincronización automática de cuotas y vencimiento",
-      "VPN Global por Aplicación en macOS (enruta exclusivamente las apps elegidas y sus subprocesos)",
-      "Enrutamiento dividido por IP multipaís con detección automática e importación de Xray JSON, Clash YAML y .list",
-      "Balanceador de carga profesional de 4 estrategias (Round-Robin, Menor Ping 204, Menor Carga, Agregación de Ancho de Banda)",
-      "Sincronización iCloud cifrada AES-256-GCM de conocimiento cero, bloqueo Face ID / Touch ID y cero recopilación de datos",
+      "Herramienta cliente 100% local para iPhone, iPad y Mac (use sus propios servidores; no vendemos nodos)",
+      "19 protocolos estándar: VLESS (REALITY / Vision), VMess, Trojan, Shadowsocks (AEAD / 2022), Hysteria2, MASQUE, TUIC v5, AnyTLS, ShadowTLS v3, WireGuard, IKEv2, IPsec, L2TP, OpenVPN, SSH, SOCKS5, HTTP/HTTPS y Tor (.onion)",
+      "Autoconfiguración de suscripciones URI/Base64, Clash/Mihomo YAML, sing-box JSON, .ovpn y WireGuard .conf con sincronización de cuota y vencimiento",
+      "VPN Global por Aplicación en macOS enfocada exclusivamente en las apps seleccionadas y sus subprocesos",
+      "Enrutamiento IP por país con sugerencia opcional e importación de reglas Xray JSON, Clash YAML y .list",
+      "Balanceo de carga en 4 modos (Round-Robin, Menor Latencia HTTP 204, Menor Carga, Agregación de Banda)",
+      "Cambio automático por SSID Wi-Fi, red móvil y Ethernet + interruptor rápido en Centro de Control de iOS",
+      "Sincronización iCloud opcional cifrada con AES-256-GCM, bloqueo Face ID y cero recopilación de datos",
       "Compra única en App Store válida hasta en 10 dispositivos personales Apple"
     ]
   },
   "nav": {
     "architecture": "Protocolos",
-    "features": "Funciones",
-    "protocols": "19 Protocolos",
     "macosPro": "macOS",
-    "faq": "FAQ",
     "toggleTheme": "Cambiar tema claro u oscuro"
   },
   "pages": {
-    "navHome": "Inicio",
+    "navHome": "Resumen",
     "navRouting": "Enrutamiento",
     "navPrivacy": "Privacidad y OSS",
     "navDownload": "Descargar",
-    "devicesStatLabel": "Dispositivos personales",
-    "zeroLogsStatLabel": "Registros guardados",
+    "statProtocols": "Protocolos Compatibles",
+    "statDevices": "Dispositivos / Apple ID",
+    "statLocal": "Ejecución Local",
+    "statLogs": "Registros Guardados",
+    "homeCtaTitle": "Listo para iPhone, iPad y Mac.",
+    "homeCtaSub": "Pago único en el App Store sin cuentas de usuario. Use sus propios servidores hasta en 10 dispositivos personales.",
     "transparencyCardTitle": "Privacidad, Permisos y Código Abierto",
-    "transparencyCardBody": "Ejecución 100% local, sin cuentas y transparencia total sobre cada permiso del sistema Apple y motor de código abierto integrado.",
-    "routePreviewHeading": "Vista Previa de Ruta",
-    "macToolCaptureDesc": "Inspeccione metadatos HTTP/HTTPS y tiempos de respuesta localmente.",
-    "macToolSandboxDesc": "Pruebe cualquier dominio, CIDR o app frente a sus reglas activas.",
-    "macToolDnsDesc": "Compare respuestas DoH, DoT y UDP para detectar contaminación DNS.",
-    "macToolQrTitle": "Escáner QR en Pantalla",
-    "macToolQrDesc": "Importe códigos QR directamente desde la pantalla del Mac sin cámara.",
-    "permissionsHeading": "Transparencia de Permisos del Sistema",
-    "permissionsSub": "Cada permiso solicitado por SuperRay opera estrictamente en su dispositivo para funciones locales.",
+    "transparencyCardBody": "Ejecución 100% local sin cuentas. A continuación detallamos cada permiso del sistema Apple y cada componente abierto.",
+    "privacyPillar1": "100% en Dispositivo",
+    "privacyPillar2": "Sin Registro de Cuenta",
+    "privacyPillar3": "iCloud AES-256-GCM (Opc.)",
+    "privacyPillar4": "Código Abierto Claro",
+    "routingWorkbenchTitle": "Vista Previa del Motor Local GeoIP y Reglas",
+    "routingPill1": "Split GeoIP por País",
+    "routingPill2": "Xray · Clash · .list",
+    "routingPill3": "Auto-Cambio Wi-Fi / Móvil",
+    "sceneCardTitle": "Ejemplo de Reglas por Red",
+    "sceneRow1Left": "Wi-Fi · Casa / Oficina",
+    "sceneRow1Right": "Espera Directa",
+    "sceneRow2Left": "Wi-Fi · Red Pública",
+    "sceneRow2Right": "Tokio · VLESS",
+    "sceneRow3Left": "Móvil · 5G / LTE",
+    "sceneRow3Right": "Pool Asia Menor Ping",
+    "macWindowTitle": "SuperRay — macOS Nativo · Apple Silicon",
+    "macPill1": "Rutas Socket por App",
+    "macPill2": "Velocidad y Cuota en Menú",
+    "macPill3": "< 0.5% CPU en Reposo",
+    "macRouterTitle": "Enrutador de Sockets por Proceso",
+    "macIdleBadge": "< 0.5% CPU Reposo",
+    "macAppsActiveUnit": "Apps → Túnel",
+    "seatBadgeMain": "1 Apple ID · Hasta 10 Dispositivos",
+    "seatBadgeSub": "Pago Único · Sin Suscripciones",
+    "routePreviewHeading": "Decisión de Ruta en Vivo",
+    "macToolCaptureDesc": "Inspeccione metadatos HTTP/HTTPS, tiempo de handshake TLS y nodo de salida activo en local.",
+    "macToolSandboxDesc": "Pruebe cualquier dominio, rango IP o aplicación local para ver qué regla coincide.",
+    "macToolDnsDesc": "Compare tiempos y respuestas DoH, DoT y UDP para detectar contaminación DNS.",
+    "macToolQrTitle": "Lectura QR en Pantalla",
+    "macToolQrDesc": "Detecte e importe códigos QR directamente desde la pantalla del Mac sin abrir la cámara.",
+    "permissionsHeading": "Permisos del Sistema",
+    "permissionsSub": "Cada permiso opera estrictamente dentro de su equipo para funciones específicas de red.",
     "permissionsList": [
       {
-        "name": "NetworkExtension (utun)",
-        "scope": "Túnel Local",
-        "desc": "Crea la interfaz virtual local para enrutar paquetes según su protocolo y reglas configuradas."
+        "name": "NetworkExtension (Túnel utun)",
+        "scope": "Túnel Base",
+        "desc": "Crea la interfaz virtual local para enrutar paquetes según su protocolo y reglas."
       },
       {
-        "name": "Enrutamiento por Proceso (macOS)",
-        "scope": "macOS Opcional",
-        "desc": "Identifica PIDs locales mediante Darwin libproc para la VPN Global por App sin inspeccionar el contenido."
+        "name": "Identificación de Procesos (macOS)",
+        "scope": "macOS Opc.",
+        "desc": "Asocia PIDs locales vía Darwin libproc para la VPN por App sin inspeccionar el contenido."
       },
       {
-        "name": "Cámara y Escáner QR en Pantalla",
+        "name": "Cámara y Lector QR en Pantalla",
         "scope": "Bajo Demanda",
-        "desc": "Se activa únicamente al pulsar Escanear QR. Nunca corre en segundo plano ni guarda imágenes."
+        "desc": "Solo se ejecuta al pulsar Escanear QR. Nunca corre en segundo plano ni guarda imágenes."
       },
       {
         "name": "Contenedor Privado iCloud",
-        "scope": "E2EE Opcional",
-        "desc": "Cifra sus ajustes localmente con AES-256-GCM antes de sincronizarlos en su cuenta privada de Apple iCloud."
+        "scope": "Sync Opc.",
+        "desc": "Cifra ajustes localmente con AES-256-GCM antes de guardarlos en su Apple iCloud personal."
       },
       {
         "name": "Face ID / Touch ID",
-        "scope": "Secure Enclave",
-        "desc": "Verificación biométrica local de Apple para desbloquear credenciales ocultas y códigos QR."
+        "scope": "Auth Local",
+        "desc": "Gestionado por Apple Secure Enclave para mostrar claves ocultas y códigos QR."
       },
       {
-        "name": "Lectura de SSID Wi-Fi",
+        "name": "Nombre de Red Wi-Fi (SSID)",
         "scope": "Automatización",
-        "desc": "Se consulta localmente solo si configura reglas automáticas por red Wi-Fi."
+        "desc": "Se consulta en local únicamente si activa reglas automáticas por red Wi-Fi."
       }
     ],
-    "uiConnected": "Conectado",
-    "uiDisconnected": "Desconectado",
-    "uiTapHint": "Toque el cristal para alternar el túnel",
-    "uiByRegion": "Por Región",
-    "uiRegionSub": "Enrutamiento dividido según país IP",
-    "uiGlobalProxy": "Global",
+    "uiByRegion": "Por País / Región",
     "uiDirect": "Directo",
-    "uiDownlink": "Descarga",
-    "uiUplink": "Subida",
-    "uiLiveWaveform": "Tráfico en Vivo",
-    "uiLanDirect": "Red Local LAN",
-    "uiAdBlock": "Bloqueo de Anuncios",
+    "uiLiveWaveform": "Rendimiento en Tiempo Real",
+    "uiLanDirect": "Permitir Red Local LAN",
+    "uiAdBlock": "Bloquear Anuncios y Rastreo",
     "uiBypassSelected": "Seleccionados Directo",
-    "uiProxySelected": "Solo Seleccionados",
-    "uiAutoIpRecommend": "País IP sugerido (Nunca forzado)",
-    "uiClickFlagsHint": "Pulse las banderas a la izquierda para simular la ruta:",
-    "exploreRoutingCta": "Ver Enrutamiento Inteligente",
-    "exploreMacCta": "Ver macOS Pro",
-    "uiControlCenterTitle": "Centro de Control",
-    "uiControlCenterSub": "Conexión Silenciosa en 1 Toque",
+    "uiProxySelected": "Seleccionados por Túnel",
+    "uiAutoIpRecommend": "País IP detectado (Solo sugerencia, nunca forzado)",
+    "uiClickFlagsHint": "Active países a la izquierda para simular la ruta:",
+    "uiControlCenterTitle": "Centro de Control iOS",
+    "uiControlCenterSub": "Conexión en 1 Toque Sin Abrir la App",
     "uiTunnelVerdict": "Túnel (utun)",
     "uiBlockedVerdict": "Bloqueado"
   },
   "hero": {
-    "badge": "SuperRay v1.0.0",
     "platformsPill": "iPhone · iPad · Mac",
-    "titleLead": "Cliente Nativo de Protocolos ",
+    "titleLead": "Cliente Multiprotocolo Nativo ",
     "titleHighlight": "para Dispositivos Apple.",
-    "lead": "Conecte y enrute sus propios servidores en iPhone, iPad y Mac. Herramienta 100% local, cero registros.",
-    "toolNoticeTitle": "Herramienta Pura: ",
-    "toolNoticeBody": "SuperRay solo gestiona conexiones y rutas locales. Nunca vende ni ofrece nodos VPN ni retransmisión de tráfico.",
+    "lead": "Conecte sus propios servidores o suscripciones, divida el tráfico por país IP o aplicación y diagnostique su red localmente en iPhone, iPad y Mac.",
+    "toolFootnote": "Herramienta cliente pura — use sus propios nodos. No vendemos servidores, ni retransmitimos tráfico, ni guardamos logs.",
     "primaryCta": "Descargar en el App Store",
-    "secondaryCta": "Cómo Funciona",
-    "trust1": "Sus Propios Nodos",
-    "trust2": "100% Local · Cero Logs",
-    "trust3": "Hasta 10 Dispositivos"
+    "secondaryCta": "Protocolos y Arquitectura"
   },
   "stage": {
-    "interactiveHint": "Toque la esfera de cristal para probar la animación",
-    "connectedStatus": "Túnel Activo · Test 38 ms",
-    "idleStatus": "Listo · Toque para Conectar",
     "tabConnect": "Conectar",
     "tabNodes": "Nodos",
     "tabRouting": "Rutas",
-    "tabToolbox": "Herramientas",
-    "tabSettings": "Ajustes",
-    "menuBarTitle": "Monitor en Barra de Menús",
-    "quotaSample": "Cuota: 128.4 GB / 500 GB",
-    "endpointLabel": "Nodo Configurado por Usuario",
-    "perAppLabel": "VPN Global por App en macOS",
-    "toolCapture": "Captura HTTP/TLS",
-    "toolSandbox": "Sandbox de Rutas",
+    "tabCreate": "Crear",
+    "tabToolbox": "Diagnóstico de Red en macOS",
+    "perAppLabel": "VPN Global por Aplicación",
+    "toolCapture": "Captura HTTP / TLS",
+    "toolSandbox": "Probador de Rutas",
     "toolDns": "Test DNS",
-    "toolBalancer": "Balanceador",
-    "iconStripLabel": "Iconos Oficiales iOS 27 y macOS 27:",
-    "iconAutoLight": "Auto / Claro",
-    "iconDark": "Oscuro",
-    "iconBlue": "Azul Estelar"
-  },
-  "arch": {
-    "eyebrow": "Arquitectura Transparente",
-    "title": "Herramienta Local Pura. Cero Intermediarios.",
-    "subtitle": "Piense en SuperRay como un cliente SSH o un navegador para protocolos modernos: toda compilación, cifrado y decisión de enrutamiento ocurre directamente dentro de su hardware Apple.",
-    "step1Title": "Cliente SuperRay (En Su Dispositivo)",
-    "step1Body": "Compila parámetros visualmente, gestiona Apple NetworkExtension (utun) y proxies del sistema, evalúa reglas GeoIP offline y aísla sockets por app en macOS.",
-    "step2Title": "Su Propio Servidor o Pasarela",
-    "step2Body": "Los paquetes cifrados viajan directamente desde su iPhone, iPad o Mac hacia el VPS propio, pasarela corporativa o nodo externo que usted configure.",
-    "step3Title": "Servicios y Redes de Destino",
-    "step3Body": "Las regiones o aplicaciones seleccionadas usan el túnel, mientras el tráfico local fluye de forma directa a máxima velocidad.",
-    "zeroTitle": "Cero Retransmisión · Sin Cuentas · Cero Telemetría:",
-    "zeroBody": "El Proveedor tecnológico Dcom Group Limited no opera servidores proxy ni recopila, almacena o comercializa sus datos de red.",
-    "tableHeaders": [
-      "Dimensión",
-      "SuperRay (Herramienta Cliente Nativa)",
-      "Servicios VPN Comerciales Tradicionales"
-    ],
-    "tableRows": [
-      [
-        "Función Principal",
-        "Software local de visualización de protocolos, conexión y enrutamiento",
-        "Suscripción de alquiler de servidores y tránsito de datos"
-      ],
-      [
-        "Origen de Nodos",
-        "100% configurado por el usuario (VPS propio, empresa, URL de suscripción universal o URI/QR)",
-        "Red cerrada propiedad del proveedor"
-      ],
-      [
-        "Cobertura de Protocolos",
-        "19 protocolos + Balanceador de 4 modos + cadenas Multi-Hop",
-        "Limitado habitualmente a 1 o 2 protocolos"
-      ],
-      [
-        "Precisión de Enrutamiento",
-        "Split IP multipaís, reglas Xray/Clash y VPN Global por App en macOS",
-        "Interruptor global básico para todo el sistema"
-      ],
-      [
-        "Privacidad de Tráfico",
-        "Ejecución 100% local; ningún byte pasa por el desarrollador",
-        "Todo el tráfico pasa por servidores del proveedor"
-      ],
-      [
-        "Modelo de Pago",
-        "Compra única en App Store (hasta 10 dispositivos personales)",
-        "Cuotas recurrentes mensuales o anuales"
-      ]
-    ],
-    "workflow": {
-      "heading": "Configure, Balancee y Diagnostique con Claridad Visual",
-      "sub": "Seleccione cada paso para previsualizar cómo SuperRay simplifica la creación manual de protocolos, el balanceo y el diagnóstico de red.",
-      "cards": [
-        {
-          "key": "create",
-          "title": "Autoconfiguración de Suscripciones y Creación Guiada",
-          "desc": "Pegue cualquier enlace de suscripción (Base64, Clash / Mihomo YAML, sing-box JSON, .ovpn, .conf) para configurar nodos y cuotas automáticamente, escanee códigos QR o edite los 19 protocolos en vistas Básica, Avanzada y JSON.",
-          "tags": "Suscripciones (Clash · sing-box · Base64) · QR · Basic / Advanced / JSON"
-        },
-        {
-          "key": "nodes",
-          "title": "Balanceador Plano de 4 Estrategias",
-          "desc": "Agrupe varios nodos directos en un endpoint virtual de alta disponibilidad con Round-Robin, Menor Ping Google 204, Menor Carga o Agregación Concurrente.",
-          "tags": "Round-Robin · 204 Least-Ping · Least-Load · Race"
-        },
-        {
-          "key": "diagnosis",
-          "title": "Diagnóstico Preciso en 4 Etapas",
-          "desc": "Sondeo real HTTP 204 y aislamiento paso a paso de fallos: Red Local → Resolución DNS → Puerto del Servidor → Handshake del Protocolo.",
-          "tags": "Red Local → DNS → Puerto → Handshake"
-        }
-      ]
-    },
-    "compareHeading": "Herramienta Cliente vs. Servicios VPN Comerciales"
+    "toolBalancer": "Balanceo"
   },
   "bento": {
-    "eyebrow": "Ingeniería Profunda y Diseño Apple",
-    "title": "Control Profesional de Escritorio con Claridad Instantánea",
-    "subtitle": "Diseñado con estética Liquid Glass de iOS 27 y macOS 27: formularios guiados para principiantes y diagnósticos quirúrgicos para ingenieros.",
+    "title": "Configuración Sencilla. Control de Nivel Ingeniero.",
+    "subtitle": "Un cliente nativo unificado en iPhone, iPad y Mac: rápido al pegar un enlace de suscripción y preciso hasta por país o proceso de macOS.",
     "cards": [
       {
-        "title": "VPN Global por Aplicación en macOS y Suite de Diagnóstico",
-        "body": "Asigne VPN global únicamente a aplicaciones específicas de macOS (Terminal, Xcode, Cursor o navegadores concretos y sus procesos hijos) manteniendo el resto en conexión directa. Incluye ventana adaptativa unificada, monitor residente en la barra de menús, captura de paquetes HTTP/HTTPS, sandbox de rutas, análisis de contaminación DNS y escáner QR en pantalla.",
-        "tags": [
-          "VPN por App macOS",
-          "utun / Proxy Sistema",
-          "Captura de Paquetes",
-          "Barra de Menús",
-          "Escáner QR Pantalla"
-        ]
+        "title": "VPN Global por App en macOS",
+        "body": "Enrute solo las apps elegidas de Mac (Terminal, Xcode, Cursor o un navegador concreto y sus procesos hijos) por el túnel mientras el resto va directo."
       },
       {
-        "title": "Enrutamiento IP Multipaís y Reglas de Terceros",
-        "body": "Detecta automáticamente el país de su IP actual como recomendación inteligente (sin selección forzada) junto a más de 240 banderas vectoriales 3:2. Importa directamente Xray Routing JSON, Clash YAML / Rule-Providers, listas Surge .list / .conf y enlaces superray://routing.",
-        "tags": [
-          "Recomendación IP Local",
-          "Xray JSON",
-          "Clash YAML",
-          "Listas .list",
-          "Base GeoIP Actualizable"
-        ]
+        "title": "Enrutamiento por País IP y Reglas",
+        "body": "Sugiere su país IP actual sin imponerlo. Combine países o importe reglas Xray JSON, Clash YAML y Surge .list en un toque."
       },
       {
-        "title": "Balanceador de Carga Profesional de 4 Estrategias",
-        "body": "Combine múltiples nodos directos en un nodo virtual de alta disponibilidad (topología plana sin bucles anidados): Round-Robin, Menor Latencia Google generate_204, Menor Carga o Agregación Concurrente de Ancho de Banda.",
-        "tags": [
-          "Round-Robin",
-          "Menor Ping (204)",
-          "Menor Carga",
-          "Agregación Concurrente"
-        ]
+        "title": "Balanceo de Carga y Cambio por Red",
+        "body": "Agrupe nodos con Round-Robin, Menor Latencia HTTP 204, Menor Carga o Agregación, y cambie automáticamente según Wi-Fi, móvil o Ethernet."
       },
       {
-        "title": "Automatización por Escenarios de Red y Centro de Control",
-        "body": "Cree políticas automáticas por SSID de Wi-Fi, red móvil y Ethernet por cable en Mac asignando nodos específicos, balanceadores o espera directa. Active o apague al instante desde el Centro de Control de iOS sin abrir la app.",
-        "tags": [
-          "Reglas por SSID",
-          "Móvil y Ethernet",
-          "Centro de Control ✦",
-          "Dynamic Island"
-        ]
+        "title": "19 Protocolos y Suscripciones Automáticas",
+        "body": "Pegue una URL de suscripción o archivo para importar nodos y sincronizar cuotas automáticamente, escanee QR o configure cada campo manualmente."
       },
       {
-        "title": "Sincronización iCloud E2EE y Cuotas Personalizadas",
-        "body": "Sincronización entre dispositivos mediante cifrado local AES-256-GCM en iCloud, protección Face ID / Touch ID para credenciales y códigos QR, enlaces seguros superray:// y control mensual de tráfico por nodo o suscripción compartida.",
-        "tags": [
-          "iCloud AES-256-GCM",
-          "Bloqueo Face ID",
-          "Compartir superray://",
-          "Cuotas de Tráfico"
-        ]
-      },
-      {
-        "title": "Adaptación Nativa a Todo el Ecosistema Apple y 8 Idiomas",
-        "body": "Optimizado de forma nativa para iPhone (vertical y horizontal), iPhone Duo plegable, iPad y Mac con Apple Silicon (< 0.5% de CPU en reposo), con cambio instantáneo entre 8 idiomas.",
-        "tags": [
-          "iPhone y iPhone Duo",
-          "iPad Spatial UI",
-          "macOS Nativo",
-          "8 Idiomas"
-        ]
+        "title": "Sincronización Cifrada y Continuidad Apple",
+        "body": "Nativo para iPhone, iPad y Mac Apple Silicon con sincronización iCloud AES-256-GCM opcional, bloqueo Face ID, monitor en barra de menús y 8 idiomas."
       }
     ]
   },
+  "arch": {
+    "title": "Cliente 100% en Dispositivo. Cero Intermediarios.",
+    "subtitle": "SuperRay funciona como un cliente SSH o navegador para protocolos modernos: el análisis, cifrado y enrutamiento ocurren por completo dentro de su dispositivo Apple.",
+    "pill1": "Sus Propios Servidores",
+    "pill2": "100% Ejecución Local",
+    "pill3": "19 Protocolos Estándar",
+    "step1Title": "Cliente SuperRay (Su Dispositivo)",
+    "step1Body": "Analiza ajustes y suscripciones, gestiona Apple NetworkExtension (utun) y el proxy del sistema, evalúa GeoIP offline y aísla apps en macOS.",
+    "step2Title": "Su Servidor o Nodo de Suscripción",
+    "step2Body": "El tráfico cifrado viaja directamente desde su iPhone, iPad o Mac hacia su VPS, pasarela corporativa o nodo configurado.",
+    "step3Title": "Sitios y Aplicaciones de Destino",
+    "step3Body": "Las regiones o apps elegidas usan el túnel cifrado, mientras el tráfico local y LAN mantiene su velocidad directa nativa.",
+    "zeroTitle": "Sin Servidores Relé · Sin Cuentas · Cero Registros:",
+    "zeroBody": "Dcom Group Limited no opera servidores proxy ni recopila, almacena o comercializa su tráfico.",
+    "compareHeading": "Herramienta Cliente vs. Servicios VPN Comerciales",
+    "tableHeaders": [
+      "Dimensión",
+      "SuperRay (Herramienta Cliente)",
+      "Servicios VPN Comerciales"
+    ],
+    "tableRows": [
+      [
+        "Enfoque",
+        "Herramienta local de conexión multiprotocolo y enrutamiento",
+        "Alquiler de servidores y tránsito de tráfico agrupado"
+      ],
+      [
+        "Origen de Nodos",
+        "Configurado por el usuario (VPS propio, empresa o suscripción)",
+        "Red cerrada exclusiva del proveedor"
+      ],
+      [
+        "Protocolos",
+        "19 protocolos estándar + Balanceador 4 modos + Multi-Hop",
+        "Limitado a 1 o 2 protocolos propios"
+      ],
+      [
+        "Precisión de Ruta",
+        "IP por país, reglas Xray/Clash/.list y VPN por App en macOS",
+        "Interruptor global básico para todo el equipo"
+      ],
+      [
+        "Privacidad",
+        "100% local; ningún dato pasa por el desarrollador",
+        "Todo el tráfico pasa por servidores del proveedor"
+      ],
+      [
+        "Precio",
+        "Pago único en App Store (hasta 10 dispositivos personales)",
+        "Suscripción mensual o anual recurrente"
+      ]
+    ],
+    "workflow": {
+      "heading": "Importación, Balanceo y Diagnóstico Claro",
+      "sub": "Controle parámetros complejos y aísle fallos de red mediante controles nativos limpios.",
+      "cards": [
+        {
+          "key": "create",
+          "title": "Suscripciones en Un Paso y Formularios Guiados",
+          "desc": "Pegue suscripciones Base64, Clash/Mihomo YAML, sing-box JSON, .ovpn o .conf para importar nodos y cuotas, escanee QR o edite en vistas Básica, Avanzada y JSON.",
+          "tags": "Clash YAML · sing-box JSON · Base64 · QR · Formularios"
+        },
+        {
+          "key": "nodes",
+          "title": "Balanceo de Carga de 4 Modos",
+          "desc": "Combine múltiples nodos en un grupo de alta disponibilidad con Round-Robin, Menor Latencia HTTP 204, Menor Carga o Agregación Concurrente.",
+          "tags": "Round-Robin · HTTP 204 · Menor Carga · Agregación"
+        },
+        {
+          "key": "diagnosis",
+          "title": "Diagnóstico de Conexión en 4 Etapas",
+          "desc": "Medición real HTTP 204 y aislamiento exacto de fallos en Red Local, Resolución DNS, Puerto del Servidor y Handshake del Protocolo.",
+          "tags": "Red Local → DNS → Puerto → Handshake"
+        }
+      ]
+    }
+  },
   "protocols": {
-    "eyebrow": "Matriz Universal de Protocolos",
-    "title": "19 Protocolos y Balanceador",
-    "subtitle": "Configure suscripciones completas en un toque (Base64, Clash / Mihomo YAML, sing-box JSON, .ovpn, WireGuard .conf con sincronización de cuota de tráfico), escanee QR por cámara o pantalla en Mac, o cree nodos manualmente con ayuda contextual.",
+    "title": "19 Protocolos Estándar Compatibles",
+    "subtitle": "Alineado con las especificaciones oficiales actuales. Importación automática de suscripciones, escaneo QR y edición manual con ayuda integrada.",
     "groups": [
       {
         "title": "TLS Moderno y Transportes Avanzados",
-        "desc": "Configuración visual completa para XTLS-Vision, REALITY, WebSocket, gRPC, HTTPUpgrade y XHTTP.",
+        "desc": "Soporte para XTLS-Vision, REALITY, WebSocket, gRPC, HTTPUpgrade, XHTTP y ECH.",
         "items": [
           "VLESS (REALITY / Vision)",
           "VMess",
@@ -293,8 +278,8 @@ export default {
         ]
       },
       {
-        "title": "QUIC y UDP de Alto Rendimiento",
-        "desc": "Túneles HTTP/3 y UDP optimizados para enlaces con pérdida de paquetes o larga distancia.",
+        "title": "QUIC y UDP de Baja Latencia",
+        "desc": "Transportes HTTP/3 y UDP optimizados para enlaces largos o con pérdida de paquetes.",
         "items": [
           "Hysteria2",
           "MASQUE (HTTP/3)",
@@ -303,8 +288,8 @@ export default {
         ]
       },
       {
-        "title": "Cifrados Clásicos y Proxies Estándar",
-        "desc": "Suites AEAD y SS-2022 completas junto a túneles estándar para desarrollo.",
+        "title": "Cifrados Estándar y Proxies de Desarrollo",
+        "desc": "Suites AEAD y Shadowsocks-2022 completas junto a proxies habituales de ingeniería.",
         "items": [
           "Shadowsocks (AEAD / 2022)",
           "Túnel SSH",
@@ -313,8 +298,8 @@ export default {
         ]
       },
       {
-        "title": "VPN Empresarial y Nativa de Apple",
-        "desc": "Compatibilidad corporativa estándar en iPhone, iPad y Mac.",
+        "title": "Pasarelas Empresariales y Estándar",
+        "desc": "Compatible con pasarelas corporativas en iPhone, iPad y Mac.",
         "items": [
           "IKEv2",
           "Cisco IPsec",
@@ -323,193 +308,162 @@ export default {
         ]
       },
       {
-        "title": "Enrutamiento Cebolla y Topologías Avanzadas",
-        "desc": "Red anónima Tor de 3 saltos (.onion) y cadenas de retransmisión multisalto.",
+        "title": "Red Cebolla y Topologías Multisalto",
+        "desc": "Circuitos Tor de 3 saltos, cadenas Multi-Hop y grupos balanceados.",
         "items": [
-          "Tor Onion (.onion)",
-          "Cadenas Multi-Hop",
+          "Tor (.onion)",
+          "Cadena Multi-Hop",
           "Balanceador 4 Modos"
         ]
       }
     ]
   },
   "licensing": {
-    "eyebrow": "Licencia Transparente de Pago Único",
     "title": "Pago Único. Hasta 10 Dispositivos.",
-    "body": "El precio de SuperRay corresponde únicamente a la licencia técnica de la herramienta cliente: sin suscripciones ocultas, sin venta de servidores y sin registro de cuentas.",
-    "bullets": [
-      "Desbloquea iPhone, iPad y Mac bajo su mismo Apple ID (hasta 10 dispositivos personales)",
-      "Verificación criptográfica silenciosa en segundo plano con Apple StoreKit 2",
-      "Avisos de actualización respetuosos con opciones: Actualizar ahora, Omitir versión o No volver a avisar",
-      "Módulos de protocolo integrados y verificados + bases GeoIP actualizables en un toque"
-    ]
+    "body": "Disponible directamente en el Apple App Store sin cobros recurrentes, sin registro de cuentas y sin venta interna de servidores."
   },
   "specs": {
     "heading": "Especificaciones Técnicas",
-    "appNameLabel": "Nombre de la App",
-    "versionLabel": "Versión Actual",
+    "appNameLabel": "Aplicación",
+    "versionLabel": "Versión",
     "platformsLabel": "Plataformas",
     "languagesLabel": "Idiomas",
     "languagesValue": "8 idiomas (ajuste automático, inglés por defecto)",
     "techProviderLabel": "Proveedor tecnológico",
-    "supportLabel": "Soporte y Comentarios",
+    "supportLabel": "Correo de Soporte",
+    "subFormatsLabel": "Formatos de Suscripción",
     "routingFormatsLabel": "Formatos de Reglas",
-    "dataPolicyLabel": "Política de Datos",
-    "dataPolicyValue": "100% Local · Cero Registros · Sin Venta de Datos",
-    "subFormatsLabel": "Formatos de Suscripción"
+    "dataPolicyLabel": "Arquitectura de Privacidad",
+    "dataPolicyValue": "100% Local · Sin Cuentas · Cero Registros de Tráfico"
   },
   "oss": {
-    "outerCaption": "Integra localmente componentes verificados de código abierto para compatibilidad de protocolos.",
-    "buttonLabel": "Avisos de Código Abierto",
-    "modalTitle": "Componentes de Código Abierto y Agradecimientos",
-    "modalIntro": "Mientras la interfaz cliente, la experiencia multiplataforma y las extensiones de red de SuperRay son de desarrollo propio, la compatibilidad de protocolos subyacente integra y agradece a los siguientes proyectos de código abierto:",
-    "modalFooter": "Todos los componentes se integran localmente y se validan junto con cada versión de SuperRay.",
+    "outerCaption": "Construido con componentes de código abierto bajo licencias permisivas.",
+    "buttonLabel": "Código Abierto",
+    "modalTitle": "Componentes de Código Abierto y Licencias",
+    "modalIntro": "Junto a su interfaz multiplataforma, integración con Apple NetworkExtension y motores nativos propios, SuperRay integra y agradece a los siguientes proyectos abiertos:",
     "items": {
-      "xray": "Transporte y enrutamiento para VLESS, VMess, Trojan, Shadowsocks, Hysteria2, MASQUE y WireGuard.",
-      "quicgo": "Proporciona transporte RFC 9000 QUIC 1.3, handshake 0-RTT y control de congestión BBR para el motor nativo TUIC v5 de SuperRay.",
-      "utls": "Proporciona mimetismo de huellas TLS ClientHello y primitivas criptográficas SSH/AEAD para los motores nativos AnyTLS, ShadowTLS v3, SSH y OpenVPN de SuperRay.",
-      "tor": "Circuitos de enrutamiento cebolla de tres saltos y conectividad .onion.",
-      "geodata": "Bases de datos offline de rangos IP por país (GeoIP) y categorías de dominios (GeoSite)."
+      "xray": "Motor de transporte y enrutamiento para VLESS, VMess, Trojan, Shadowsocks, Hysteria2, MASQUE y WireGuard.",
+      "quicgo": "Transporte RFC 9000 QUIC 1.3, handshake 0-RTT y congestión BBR para el motor nativo TUIC v5.",
+      "utls": "Mimetismo TLS ClientHello y primitivas criptográficas para AnyTLS, ShadowTLS v3, SSH y OpenVPN.",
+      "tor": "Circuitos cebolla de tres saltos y conectividad .onion.",
+      "geodata": "Bases offline de rangos IP por país (GeoIP) y categorías de dominios (GeoSite)."
     }
   },
   "faq": {
-    "eyebrow": "Preguntas Frecuentes",
-    "title": "Todo Claro Antes de Descargar",
-    "subtitle": "Respuestas directas sobre el enfoque de herramienta pura de SuperRay, protocolos compatibles, VPN por app en macOS y privacidad.",
+    "title": "Preguntas Frecuentes",
     "items": [
       {
-        "q": "¿SuperRay incluye o vende servidores VPN o nodos?",
-        "a": "No. SuperRay es estrictamente una herramienta cliente de visualización de protocolos, conexión y enrutamiento. Nunca vendemos ni operamos servidores, nodos ni servicios de tránsito de datos; usted utiliza sus propios servidores o endpoints externos."
+        "q": "¿SuperRay vende servidores VPN, nodos o planes de datos?",
+        "a": "No. SuperRay es estrictamente una herramienta de software cliente. Nunca operamos, vendemos ni alquilamos servidores o líneas proxy. Usted conecta su propio VPS, pasarela empresarial o suscripción externa compatible."
       },
       {
-        "q": "¿SuperRay recopila o almacena mi tráfico o historial?",
-        "a": "Jamás. SuperRay funciona 100% localmente en su dispositivo sin cuentas de usuario. No recopilamos, almacenamos, analizamos ni comercializamos ningún dato. La sincronización opcional por iCloud utiliza cifrado AES-256-GCM en su propio contenedor de Apple."
+        "q": "¿Puedo pegar un enlace de suscripción externo para configurarlo todo automáticamente?",
+        "a": "Sí. Pegue cualquier URL o archivo compatible — listas URI/Base64, Clash/Mihomo YAML, sing-box JSON, OpenVPN (.ovpn), WireGuard (.conf) o .superray — y SuperRay importará nodos, nombre del grupo, cuota de datos, fecha de vencimiento y actualización periódica en local."
       },
       {
         "q": "¿Cómo funciona la VPN Global por Aplicación en macOS?",
-        "a": "En Mac puede elegir aplicaciones concretas (incluyendo sus procesos auxiliares) para que usen el túnel VPN global, mientras el resto de aplicaciones del sistema mantienen su conexión directa."
+        "a": "En macOS puede elegir qué aplicaciones concretas (y sus subprocesos auxiliares) pasan por el túnel VPN, mientras todas las demás apps siguen conectando directamente."
       },
       {
-        "q": "¿Puedo importar reglas de enrutamiento de Clash o Xray?",
-        "a": "Sí. SuperRay importa de forma nativa configuraciones Xray Routing JSON, reglas y rule-providers de Clash YAML, listas Surge .list / .conf y enlaces rápidos superray://routing."
+        "q": "¿Qué formatos de reglas de enrutamiento admite?",
+        "a": "Además del enrutamiento visual por país IP, importa Xray Routing JSON, reglas y rule-providers de Clash YAML, listas Surge .list / .conf y enlaces superray://routing, con actualización en un clic de bases GeoIP/GeoSite."
       },
       {
-        "q": "¿Puede SuperRay configurar automáticamente enlaces de suscripción de terceros?",
-        "a": "Sí. Pegue cualquier URL o archivo de suscripción compatible — incluyendo enlaces mixtos Base64, Clash y Mihomo YAML, sing-box JSON, OpenVPN (.ovpn), WireGuard (.conf) o .superray — y SuperRay analizará localmente todos los nodos, extraerá el nombre del grupo (Profile-Title), sincronizará cuotas de tráfico y vencimiento (Subscription-Userinfo) y programará actualizaciones periódicas."
+        "q": "¿SuperRay registra o envía mi actividad de red o mis claves?",
+        "a": "Jamás. La app funciona 100% en su dispositivo sin cuentas de usuario; ni tráfico, ni consultas DNS, ni credenciales llegan a Dcom Group Limited. La sincronización iCloud opcional cifra todo en local con AES-256-GCM."
       },
       {
-        "q": "¿Cómo mide SuperRay la latencia real?",
-        "a": "Prioriza pruebas reales HTTP 204 (Google generate_204) a través del túnel del protocolo con respaldo automático TCP, mostrando milisegundos fieles a la experiencia real."
-      },
-      {
-        "q": "¿Cuántos dispositivos cubre una compra única?",
-        "a": "Una sola compra en el App Store autoriza hasta 10 dispositivos personales Apple (iPhone, iPhone Duo, iPad y Mac) asociados a su Apple ID."
-      },
-      {
-        "q": "¿Informa la causa exacta si falla una conexión?",
-        "a": "Sí. Diagnostica claramente si el servidor es inalcanzable, el puerto está cerrado, falla el handshake TLS o existe un error de credenciales."
-      },
-      {
-        "q": "¿Cómo contactar con el equipo técnico?",
-        "a": "Puede escribir en cualquier momento al Proveedor tecnológico Dcom Group Limited en service@superray.net."
+        "q": "¿Cuántos equipos cubre una compra y cómo restauro en otro dispositivo?",
+        "a": "Una sola compra en el App Store desbloquea iPhone, iPad y Mac hasta en 10 dispositivos personales con el mismo Apple ID. En un equipo nuevo solo pulse Restaurar Compra. Soporte: service@superray.net."
       }
     ]
   },
-  "compliance": {
-    "title": "Aviso de Posicionamiento como Cliente y Privacidad de Datos",
-    "body": "Este software proporciona únicamente capacidades locales de conexión de red y enrutamiento de protocolos; no ofrece nodos, líneas ni servicios de retransmisión de datos. Los servidores son configurados de manera independiente por el usuario sin garantías SLA sobre enlaces externos. El pago único corresponde a la tarifa técnica de la herramienta; el software se ejecuta localmente y jamás recopila, almacena ni comercializa datos del usuario. El usuario es el único responsable del cumplimiento legal."
-  },
   "footer": {
-    "tagline": "Herramienta cliente nativa de conexión de protocolos y enrutamiento dividido para iPhone, iPad y Mac.",
-    "colProduct": "Producto",
-    "colCompliance": "Privacidad y Avisos",
-    "colContact": "Soporte Oficial",
-    "licensingLink": "Licencia y Especificaciones",
-    "privacyLink": "Política de Privacidad y Términos",
-    "shortNotice": "Herramienta cliente 100 % local: use sus propios nodos, sin retransmisión de tráfico y cero registros almacenados."
+    "colContact": "Contacto",
+    "shortNotice": "Herramienta cliente 100% local — use sus propios nodos, sin retransmisión de tráfico y cero registros."
   },
   "privacy": {
     "title": "Política de Privacidad y Términos de Uso",
-    "metaDescription": "Política de privacidad oficial y términos de uso de la herramienta cliente SuperRay por el Proveedor tecnológico Dcom Group Limited.",
-    "updatedLabel": "Fecha de entrada en vigor: Diciembre de 2026",
+    "metaDescription": "Política de privacidad oficial y términos de uso de SuperRay por el Proveedor tecnológico Dcom Group Limited.",
+    "updatedLabel": "Vigencia: Diciembre 2026",
     "sections": [
       {
-        "h": "1. Naturaleza del Software (Herramienta Cliente Local)",
-        "p": "SuperRay, desarrollado por el Proveedor tecnológico Dcom Group Limited, es una herramienta cliente local para iOS, iPadOS y macOS. No vende ni opera servidores VPN ni ofrece SLA sobre servidores configurados por el usuario."
+        "h": "1. Posicionamiento como Herramienta Cliente",
+        "p": "SuperRay, desarrollado por el Proveedor tecnológico Dcom Group Limited, es un cliente local de conexión multiprotocolo y enrutamiento para iOS, iPadOS y macOS. No ofrece servidores VPN ni tránsito de datos, ni otorga SLA sobre servidores externos configurados por el usuario."
       },
       {
         "h": "2. Cero Recopilación de Datos",
-        "p": "SuperRay se ejecuta localmente en su dispositivo sin registro de cuentas y nunca recopila, almacena ni comercializa su tráfico, consultas DNS, direcciones IP o credenciales."
+        "p": "SuperRay opera en local sin cuentas de usuario y nunca recopila, almacena ni comercializa su actividad web, consultas DNS, IPs de destino o credenciales."
       },
       {
-        "h": "3. Sincronización iCloud Cifrada y Recomendación de Región IP",
-        "p": "La sincronización opcional con iCloud cifra sus datos localmente con AES-256-GCM en su cuenta privada de Apple. La detección opcional de país IP consulta endpoints públicos directamente desde su dispositivo."
+        "h": "3. Sincronización iCloud Cifrada y Actualización GeoIP",
+        "p": "Si activa iCloud Sync, sus ajustes se cifran en el dispositivo con AES-256-GCM dentro de su contenedor privado de Apple iCloud. La sugerencia de región IP y actualizaciones GeoIP consultan fuentes públicas directamente."
       },
       {
-        "h": "4. Verificación de Licencia en App Store",
-        "p": "Valida la compra única (hasta 10 dispositivos personales) mediante transacciones criptográficas StoreKit 2 y un hash de hardware anónimo e irreversible."
+        "h": "4. Validación de Compra en App Store",
+        "p": "SuperRay valida la licencia de pago único (hasta 10 dispositivos personales) mediante transacciones criptográficas Apple StoreKit 2 y un resumen de hardware anónimo e irreversible."
       },
       {
-        "h": "5. Responsabilidad del Usuario",
-        "p": "El pago único en App Store corresponde exclusivamente a la herramienta técnica. El usuario debe utilizar el software respetando las leyes aplicables."
+        "h": "5. Cumplimiento Legal",
+        "p": "El pago único en App Store corresponde únicamente a la herramienta de software. El usuario es responsable de cumplir la normativa aplicable al configurar sus conexiones."
       }
     ]
   },
   "dl": {
     "title": "Descarga y Licencia",
-    "subtitle": "Obtenga SuperRay en el Apple App Store oficial. Una sola compra desbloquea iPhone, iPad y Mac bajo su Apple ID (hasta 10 dispositivos), sin suscripciones ni registro de cuentas.",
-    "storeBtn": "Descargar en el App Store",
+    "subtitle": "Disponible en el Apple App Store oficial. Una compra desbloquea iPhone, iPad y Mac con su Apple ID — sin suscripciones ni registro de cuentas.",
+    "storeBtn": "Ver en el App Store",
     "platforms": [
       {
         "icon": "iphone",
-        "name": "iPhone y iPhone Duo",
-        "req": "iOS 17.0+ · Optimizado para iOS 27",
-        "desc": "Los 19 protocolos, enrutamiento IP multipaís, conexión en 1 toque desde Centro de Control, importación QR por cámara y automatización Wi-Fi / Móvil."
+        "name": "iPhone",
+        "req": "iOS 17.0+",
+        "desc": "Los 19 protocolos, suscripciones en un toque, enrutamiento IP por país, interruptor en Centro de Control, escáner QR y cambio Wi-Fi / Móvil."
       },
       {
         "icon": "ipad",
         "name": "iPad",
-        "req": "iPadOS 17.0+ · Optimizado para iPadOS 27",
-        "desc": "Interfaz dividida adaptable en vertical y horizontal, soporte para Stage Manager y Split View, balanceadores y gestión de reglas."
+        "req": "iPadOS 17.0+",
+        "desc": "Interfaz adaptable a dos columnas, soporte Stage Manager y Split View, balanceo multinodo y gestión de reglas."
       },
       {
         "icon": "mac",
         "name": "Mac",
         "req": "macOS 14.0+ · Apple Silicon",
-        "desc": "VPN Global por Aplicación, monitor de velocidad y cuotas en la barra de menús, captura de paquetes, sandbox de rutas, test DNS y lector QR en pantalla."
+        "desc": "VPN Global por App, monitor de velocidad y cuota en barra de menús, captura HTTP/TLS, probador de rutas, test DNS y lector QR en pantalla."
       }
     ],
     "rules": [
       {
-        "title": "Pago Único, Cero Suscripciones",
-        "desc": "El importe en el App Store corresponde únicamente a la herramienta cliente. Sin cobros mensuales ni anuales, ni venta interna de servidores."
+        "title": "Un Solo Pago, Sin Suscripciones",
+        "desc": "Tarifa única en el App Store sin cobros mensuales ni anuales, sin bloqueos internos ni venta de líneas."
       },
       {
-        "title": "1 Apple ID · Hasta 10 Dispositivos Personales",
-        "desc": "Una única compra autoriza simultáneamente hasta 10 dispositivos Apple personales (iPhone, iPhone Duo, iPad y Mac) con su mismo Apple ID."
+        "title": "Hasta 10 Dispositivos Personales",
+        "desc": "Úselo simultáneamente hasta en 10 equipos Apple personales (iPhone, iPad y Mac) asociados a su Apple ID."
       },
       {
-        "title": "Verificación Silenciosa con StoreKit 2",
-        "desc": "La licencia se valida silenciosamente en segundo plano mediante transacciones criptográficas StoreKit 2 de Apple, sin ventanas molestas."
+        "title": "Sin Cuentas y Restauración Instantánea",
+        "desc": "Activación automática con Apple StoreKit 2. Al cambiar de equipo basta pulsar Restaurar Compra."
       },
       {
-        "title": "Restauración Fácil y Control de Actualizaciones",
-        "desc": "Al cambiar de equipo basta pulsar Restaurar Compra. Las alertas de nueva versión permiten Actualizar, Omitir Versión o No Recordar, con actualización independiente de GeoIP."
+        "title": "Uso Local Offline y GeoIP Actualizable",
+        "desc": "Funciona localmente sin depender de servidores nuestros, con actualización en un clic de bases GeoIP / GeoSite."
       }
     ],
-    "stepsHeading": "Comience en 3 Pasos",
+    "stepsHeading": "Empiece en 3 Pasos",
     "steps": [
       {
-        "title": "Instale desde el Apple App Store",
-        "desc": "Descargue SuperRay en su iPhone, iPad o Mac con su Apple ID de compra."
+        "title": "Descargue desde el App Store",
+        "desc": "Instale SuperRay en su iPhone, iPad o Mac con su Apple ID."
       },
       {
-        "title": "Activación Automática y Sincronización iCloud Opcional",
-        "desc": "StoreKit 2 activa su licencia al instante. Active iCloud cifrado con AES-256-GCM si desea sincronizar ajustes entre sus equipos."
+        "title": "Importe Suscripción o Cree un Nodo",
+        "desc": "Pegue un enlace de suscripción (Base64, Clash YAML, sing-box JSON, .ovpn, .conf), escanee un QR o complete los datos manualmente."
       },
       {
-        "title": "Importe Su Suscripción o Nodo y Conecte",
-        "desc": "Pegue un enlace de suscripción (Base64, Clash YAML, sing-box JSON, .ovpn, .conf), escanee un QR o cree su servidor manualmente, elija los países de enrutamiento IP y conecte localmente."
+        "title": "Elija el Modo de Ruta y Conecte",
+        "desc": "Seleccione los países de enrutamiento IP (o apps en Mac) y pulse Conectar para iniciar el túnel local."
       }
     ]
   }

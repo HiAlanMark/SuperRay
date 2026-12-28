@@ -776,61 +776,46 @@ html[lang="ko"] .h1-break {
   margin: 26px 0 24px;
 }
 
-.hero-trust-pills {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-bottom: 20px;
-}
-.trust-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 5px 11px;
-  border-radius: 9px;
-  background: var(--surface-subtle);
-  border: 0.75px solid var(--hairline);
-  font-size: 12.2px;
-  font-weight: 560;
-  color: var(--ink-2);
-}
-.trust-chip-dot {
-  width: 5.5px;
-  height: 5.5px;
-  border-radius: 50%;
-  background: var(--sr-green);
-}
-
-.hero-tool-callout {
+.hero-clean-footnote {
+  margin: 0;
+  padding-top: 16px;
+  border-top: 1px solid var(--hairline);
   display: flex;
   align-items: flex-start;
-  gap: 11px;
-  padding: 13px 15px;
-  border-radius: 15px;
-  background: var(--surface);
-  border: 1px solid var(--hairline);
-  box-shadow: var(--card-shadow);
-  font-size: 12.7px;
-  line-height: 1.58;
-  color: var(--ink-2);
+  gap: 9px;
+  font-size: 12.8px;
+  line-height: 1.6;
+  color: var(--ink-3);
+  max-width: 50ch;
 }
-.hero-tool-callout strong {
-  color: var(--ink);
-  font-weight: 640;
-}
-.hero-tool-callout-icon {
-  width: 26px;
-  height: 26px;
-  border-radius: 8px;
-  background: var(--accent-soft);
+.hero-footnote-shield {
+  width: 17px;
+  height: 17px;
   color: var(--accent);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
   flex-shrink: 0;
-  margin-top: 1px;
+  margin-top: 2px;
 }
-.hero-tool-callout-icon svg { width: 14px; height: 14px; }
+.hero-footnote-shield svg { width: 16px; height: 16px; }
+
+.facts-quad-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 12px;
+  margin: 24px 0;
+}
+
+.bottom-cta-card {
+  padding: 28px 32px;
+  border-radius: 26px;
+  background: var(--surface);
+  border: 1px solid var(--hairline-strong);
+  box-shadow: var(--card-shadow);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+}
 
 .editorial-band {
   position: relative;
@@ -1334,6 +1319,13 @@ html[data-theme="dark"] .mini-lb-ping { color: #4ce072; }
 /* ==========================================================================
    Protocols & Architecture Page (/architecture/)
    ========================================================================== */
+.trust-chip-dot {
+  width: 5.5px;
+  height: 5.5px;
+  border-radius: 50%;
+  background: var(--sr-green);
+}
+
 .arch-lead-clean { max-width: 740px; }
 .arch-pill-strip {
   display: flex;
@@ -2575,6 +2567,12 @@ html[data-theme="dark"] .route-verdict.direct { color: #4ce072; }
   .mac-toolbox-bento,
   .metric-inline-row {
     grid-template-columns: 1fr;
+  }
+  .facts-quad-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .bottom-cta-card {
+    padding: 22px 20px;
   }
 }
 

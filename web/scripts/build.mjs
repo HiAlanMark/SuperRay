@@ -74,7 +74,7 @@ function writeDistFile(relPath, content) {
 }
 
 function buildSitemapXml() {
-  const today = '2026-12-27';
+  const today = '2026-12-28';
   const urlBlocks = [];
 
   for (const route of PAGE_ROUTES) {
@@ -90,7 +90,7 @@ function buildSitemapXml() {
 
     for (const loc of LOCALES_META) {
       const locHref = `${SITE_ORIGIN}${localeUrlPath(loc.slug, route.slug)}`;
-      const priority = route.slug === '' ? (loc.slug === '' ? '1.0' : '0.95') : route.slug === 'privacy' ? '0.6' : '0.85';
+      const priority = route.slug === '' ? (loc.slug === '' ? '1.0' : '0.95') : route.slug === 'privacy' ? '0.65' : '0.88';
       urlBlocks.push(`  <url>
     <loc>${locHref}</loc>
     <lastmod>${today}</lastmod>
@@ -126,30 +126,43 @@ function buildRobotsTxt() {
     'ClaudeBot',
     'Claude-SearchBot',
     'PerplexityBot',
-    'DuckAssistBot'
+    'DuckAssistBot',
+    'YouBot'
   ];
 
-  return `# SuperRay Official Website — Search & Generative AI (GEO) Crawler Policy
+  return `# SuperRay Official Website — Search (SEO) & Generative AI (GEO) Crawler Policy
 ${crawlers.map((bot) => `User-agent: ${bot}\nAllow: /\n`).join('\n')}
 Sitemap: ${SITE_ORIGIN}/sitemap.xml
+`;
+}
+
+function buildSecurityTxt() {
+  return `Contact: mailto:${SUPPORT_EMAIL}
+Canonical: ${SITE_ORIGIN}/.well-known/security.txt
+Policy: ${SITE_ORIGIN}/privacy/
+Preferred-Languages: en, zh, ja, ko, ru, es, fr
+Expires: 2028-12-31T23:59:59.000Z
 `;
 }
 
 function buildLlmsTxt() {
   return `# SuperRay
 
-> SuperRay (v${APP_VERSION}) is a native Apple network protocol visualization, connection management, universal subscription auto-configuration, and precision IP split-routing client tool for iPhone, iPhone Duo, iPad, and macOS. Built with iOS 27 and macOS 27 Liquid Glass design by Technology Provider ${TECH_PROVIDER_LEGAL}. SuperRay is strictly a pure local client software tool — it never sells, operates, or provides VPN servers, proxy nodes, or traffic relay services, and executes 100% on-device with zero user logs.
+> SuperRay (v${APP_VERSION}) is a native multi-protocol network client and country IP split-routing tool for iPhone (iOS 17+), iPad (iPadOS 17+), and Mac (macOS 14+ Apple Silicon), engineered by Technology Provider ${TECH_PROVIDER_LEGAL}. SuperRay is strictly a pure local client software tool — it never operates, sells, or rents VPN servers or traffic relay lines, requires no user account, and executes 100% on-device with zero traffic logs.
 
-## Dedicated Site Architecture (English Default)
-- [Overview](${SITE_ORIGIN}/): Native Apple Liquid Glass Connect dashboard, multi-device Retina showcase, and pure client tool overview
-- [Protocols & Architecture](${SITE_ORIGIN}/architecture/): 3-stage local execution data-path pipeline, one-step universal subscription auto-setup (Base64 / mixed URIs, Clash & Mihomo YAML, sing-box JSON, OpenVPN .ovpn, WireGuard .conf, .superray with Profile-Title & Subscription-Userinfo traffic quota sync), 4-mode Load Balancer, 4-stage fault diagnosis, 19 supported protocols, and comparison vs. commercial VPN services
-- [Split-Routing & Scene Automation](${SITE_ORIGIN}/routing/): Interactive multi-country GeoIP split-routing (RFC 5737 test IP preview), Xray JSON / Clash YAML / Surge .list rule imports, Control Center 1-tap silent toggle, and Wi-Fi SSID / Cellular / Ethernet scene automation
-- [macOS Desktop Pro](${SITE_ORIGIN}/macos/): macOS Per-App Global VPN (Darwin process tree socket router), Menu Bar resident live speed & quota monitor, Packet Capture, Route Sandbox, DNS pollution check, and Screen QR scanner
-- [Privacy, System Permissions & Open Source](${SITE_ORIGIN}/privacy/): System permissions public disclosure matrix, 0-GPL open-source protocol engines & licenses (Xray-core MPL-2.0, Tor BSD-3-Clause, quic-go MIT, uTLS & Go x/crypto BSD-3-Clause, GeoIP/GeoSite MIT/CC-BY-SA-4.0), and zero-log Privacy Policy
-- [Download, Licensing & FAQ](${SITE_ORIGIN}/download/): iPhone & iPhone Duo, iPad, and Mac platform requirements, one-time App Store purchase rules (up to 10 personal devices via silent StoreKit 2 verification), 3-step quick start, technical specifications, and FAQ
+## Canonical Pages & Machine-Readable Markdown Mirrors
+- [Overview](${SITE_ORIGIN}/) ([Markdown](${SITE_ORIGIN}/index.md)): Multi-device overview, 4 core capabilities, and client tool summary
+- [Protocols & Local Architecture](${SITE_ORIGIN}/architecture/) ([Markdown](${SITE_ORIGIN}/architecture/index.md)): 3-stage on-device data path, 19 supported protocols, one-step subscription parser, 4-mode load balancing, 4-stage connection diagnostics, and comparison vs. commercial VPN services
+- [Country IP Split-Routing & Automation](${SITE_ORIGIN}/routing/) ([Markdown](${SITE_ORIGIN}/routing/index.md)): Multi-country GeoIP split-routing, Xray JSON / Clash YAML / Surge .list rule imports, Wi-Fi SSID / Cellular / Ethernet auto-switching, and iOS Control Center toggle
+- [macOS Per-App VPN & Diagnostics](${SITE_ORIGIN}/macos/) ([Markdown](${SITE_ORIGIN}/macos/index.md)): macOS Per-App Global VPN (Darwin process socket router), Menu Bar live speed & quota monitor, HTTP/TLS capture, route tester, DNS check, and screen QR recognition
+- [Privacy, Permissions & Open Source](${SITE_ORIGIN}/privacy/) ([Markdown](${SITE_ORIGIN}/privacy/index.md)): Zero-log privacy policy, Apple system permissions table, and permissive open-source component licenses
+- [Download, Licensing & FAQ](${SITE_ORIGIN}/download/) ([Markdown](${SITE_ORIGIN}/download/index.md)): iPhone / iPad / Mac requirements, one-time App Store purchase (up to 10 personal devices), 3-step quick start, technical specs, and FAQ
 
-## Multilingual Editions (Each With All 6 Dedicated Pages)
-- [English](${SITE_ORIGIN}/)
+## Complete Single-File Reference
+- [Full Technical & Entity Reference](${SITE_ORIGIN}/llms-full.txt): Complete 19-protocol matrix, subscription/rule formats, system permissions, open-source licenses, comparison table, and Q&A
+
+## Localized Editions (All 6 Pages Available in 8 Languages)
+- [English (Default)](${SITE_ORIGIN}/)
 - [简体中文](${SITE_ORIGIN}/zh-cn/)
 - [繁體中文](${SITE_ORIGIN}/zh-tw/)
 - [日本語](${SITE_ORIGIN}/ja/)
@@ -160,32 +173,156 @@ function buildLlmsTxt() {
 
 ## Core Entity Facts
 - **Application Name**: SuperRay (strictly one word)
-- **Version**: v${APP_VERSION}
+- **Current Version**: v${APP_VERSION}
+- **Supported Platforms**: iPhone (iOS 17.0+), iPad (iPadOS 17.0+), Mac (macOS 14.0+ Apple Silicon)
 - **Technology Provider**: ${TECH_PROVIDER_LEGAL}
-- **Support Email**: ${SUPPORT_EMAIL}
-- **Complete Technical Reference**: ${SITE_ORIGIN}/llms-full.txt
+- **Support Contact**: ${SUPPORT_EMAIL}
+- **Distribution & Licensing**: Apple App Store, One-Time Purchase (up to 10 personal devices per Apple ID)
 `;
 }
 
-function buildLlmsFullTxt() {
+function buildRouteMarkdownMirrors() {
+  const ossRows = [
+    ['Xray-core', 'MPL-2.0', 'https://github.com/XTLS/Xray-core', en.oss.items.xray],
+    ['Tor', 'BSD-3-Clause', 'https://gitlab.torproject.org/tpo/core/tor', en.oss.items.tor],
+    ['quic-go', 'MIT', 'https://github.com/quic-go/quic-go', en.oss.items.quicgo],
+    ['uTLS & Go x/crypto', 'BSD-3-Clause', 'https://github.com/refraction-networking/utls', en.oss.items.utls],
+    ['domain-list-community & geoip', 'MIT / CC-BY-SA-4.0', 'https://github.com/v2fly/domain-list-community', en.oss.items.geodata]
+  ];
+
+  return {
+    'index.md': `# ${en.pageSeo.home.title}
+
+Canonical URL: ${SITE_ORIGIN}/
+
+${en.hero.lead}
+
+> ${en.hero.toolFootnote}
+
+## Key Capabilities
+${en.seo.featureList.map((f) => `- ${f}`).join('\n')}
+
+## Core Facts
+- **Supported Protocols**: 19
+- **Personal Devices per Apple ID**: Up to 10 (One-Time App Store Purchase)
+- **Execution Model**: 100% On-Device, Zero Relay, Zero Traffic Logs
+- **Technology Provider**: ${TECH_PROVIDER_LEGAL} (${SUPPORT_EMAIL})
+`,
+
+    'architecture/index.md': `# ${en.pageSeo.architecture.title}
+
+Canonical URL: ${SITE_ORIGIN}/architecture/
+
+${en.arch.subtitle}
+
+## 3-Stage Local Data Path
+1. **${en.arch.step1Title}**: ${en.arch.step1Body}
+2. **${en.arch.step2Title}**: ${en.arch.step2Body}
+3. **${en.arch.step3Title}**: ${en.arch.step3Body}
+
+> **${en.arch.zeroTitle}** ${en.arch.zeroBody}
+
+## Workflow Capabilities
+${en.arch.workflow.cards.map((c, i) => `${i + 1}. **${c.title}** (${c.tags}): ${c.desc}`).join('\n')}
+
+## 19 Supported Protocols
+${en.protocols.groups.map((g) => `### ${g.title}\n${g.desc}\n- ${g.items.join('\n- ')}`).join('\n\n')}
+
+## ${en.arch.compareHeading}
+| ${en.arch.tableHeaders.join(' | ')} |
+| :--- | :--- | :--- |
+${en.arch.tableRows.map((r) => `| ${r.join(' | ')} |`).join('\n')}
+`,
+
+    'routing/index.md': `# ${en.pageSeo.routing.title}
+
+Canonical URL: ${SITE_ORIGIN}/routing/
+
+${en.bento.cards[1].body}
+
+## Split-Routing & Rule-Set Compatibility
+- **Country / Region GeoIP Split**: Optional local IP region suggestion (never force-selected), bypass selected countries or tunnel selected countries only.
+- **Compatible Rule Formats**: Xray Routing JSON, Clash YAML (\`rules\` and \`rule-providers\`), Surge \`.list\` / \`.conf\`, and \`superray://routing\` quick links.
+- **Local Network & Ad Filtering**: One-tap Local LAN bypass (\`192.168.0.0/16\`, AirDrop, NAS) and offline GeoSite ad/tracker domain blocking.
+
+## Automatic Network Scene Switching
+${en.bento.cards[2].body}
+- Per-SSID Wi-Fi rules (assign dedicated node, load balancer pool, or direct standby)
+- Cellular (5G / LTE) and macOS Wired Ethernet policies
+- 1-tap iOS Control Center toggle without opening the app
+`,
+
+    'macos/index.md': `# ${en.pageSeo.macos.title}
+
+Canonical URL: ${SITE_ORIGIN}/macos/
+
+${en.bento.cards[0].body}
+
+## macOS Desktop Capabilities
+- **Per-App Global VPN**: Matches local process sockets via Darwin \`libproc\` so only selected macOS applications (and child helper processes) use \`utun\` tunnel while other apps stay direct.
+- **Menu Bar Monitor**: Resident live uplink/downlink throughput, monthly traffic quota pool tracking, and instant routing mode switching (\`< 0.5%\` idle CPU).
+- **HTTP / TLS Capture**: ${en.pages.macToolCaptureDesc}
+- **Route Tester**: ${en.pages.macToolSandboxDesc}
+- **DNS Check**: ${en.pages.macToolDnsDesc}
+- **Screen QR Recognition**: ${en.pages.macToolQrDesc}
+`,
+
+    'privacy/index.md': `# ${en.pageSeo.privacy.title}
+
+Canonical URL: ${SITE_ORIGIN}/privacy/
+
+${en.pages.transparencyCardBody}
+
+## Apple System Permissions Disclosure
+| Permission | Scope | On-Device Purpose |
+| :--- | :--- | :--- |
+${en.pages.permissionsList.map((p) => `| ${p.name} | ${p.scope} | ${p.desc} |`).join('\n')}
+
+## Open-Source Components & Licenses
+| Component | License | Upstream | Role in SuperRay |
+| :--- | :--- | :--- | :--- |
+${ossRows.map((r) => `| ${r[0]} | ${r[1]} | ${r[2]} | ${r[3]} |`).join('\n')}
+
+## ${en.privacy.title} (${en.privacy.updatedLabel})
+${en.privacy.sections.map((s) => `### ${s.h}\n${s.p}`).join('\n\n')}
+`,
+
+    'download/index.md': `# ${en.pageSeo.download.title}
+
+Canonical URL: ${SITE_ORIGIN}/download/
+App Store: ${APP_STORE_SEARCH_URL}
+
+${en.dl.subtitle}
+
+## Supported Apple Platforms
+${en.dl.platforms.map((p) => `- **${p.name}** (${p.req}): ${p.desc}`).join('\n')}
+
+## One-Time Licensing Rules
+${en.dl.rules.map((r, i) => `${i + 1}. **${r.title}**: ${r.desc}`).join('\n')}
+
+## ${en.dl.stepsHeading}
+${en.dl.steps.map((s, i) => `${i + 1}. **${s.title}**: ${s.desc}`).join('\n')}
+
+## Technical Specifications
+- **Application**: SuperRay v${APP_VERSION}
+- **Platforms**: iPhone (iOS 17.0+), iPad (iPadOS 17.0+), Mac (macOS 14.0+ Apple Silicon)
+- **Subscription Formats**: URI / Base64, Clash / Mihomo YAML, sing-box JSON, OpenVPN (.ovpn), WireGuard (.conf), .superray
+- **Routing Rule Formats**: Xray JSON, Clash YAML, Surge .list
+- **Interface Languages**: English (default), Simplified Chinese, Traditional Chinese, Japanese, Korean, Russian, Spanish, French
+- **Technology Provider**: ${TECH_PROVIDER_LEGAL} (${SUPPORT_EMAIL})
+
+## Frequently Asked Questions
+${en.faq.items.map((f, i) => `### Q${i + 1}: ${f.q}\n${f.a}`).join('\n\n')}
+`
+  };
+}
+
+function buildLlmsFullTxt(mdMirrors) {
   return `${buildLlmsTxt()}
 
 ---
 
-## Architectural Distinction: SuperRay Client Tool vs. Commercial VPN Providers
-
-| Dimension | SuperRay (Native Client Tool) | Commercial VPN Services |
-| :--- | :--- | :--- |
-| Primary Function | Local protocol visualization, connection & split-routing software | Bundled server rental & traffic transit subscription |
-| Endpoint Source | 100% user-configured (self-hosted VPS, corporate gateway, universal subscription URL [Base64, Clash/Mihomo YAML, sing-box JSON, .ovpn, .conf], or URI/QR) | Vendor-operated closed server network |
-| Protocol Matrix | 19 protocols + 4-mode Load Balancer + Multi-Hop chains | Typically 1–2 vendor-locked protocols |
-| macOS Per-App Control | Native Per-App Global VPN tracking chosen apps & child helper processes | System-wide tunnel toggle |
-| Split-Routing Ecosystem | Visual multi-country IP split + Xray JSON + Clash YAML + Surge .list | Minimal or none |
-| Data & Privacy Path | 100% on-device; 0 bytes transit ${TECH_PROVIDER_LEGAL}; 0 logs | All traffic transits vendor servers |
-| Licensing | One-time App Store tool purchase (up to 10 personal devices) | Recurring monthly/annual subscription |
-
-## Authoritative FAQ
-${en.faq.items.map((f, i) => `### Q${i + 1}: ${f.q}\n${f.a}`).join('\n\n')}
+${Object.values(mdMirrors).join('\n---\n\n')}
 `;
 }
 
@@ -195,20 +332,20 @@ function buildVersionManifestJson() {
       appName: 'SuperRay',
       version: APP_VERSION,
       latestVersion: APP_VERSION,
-      releaseDate: '2026-12-27',
+      releaseDate: '2026-12-28',
       technologyProvider: TECH_PROVIDER_LEGAL,
       appStoreURL: APP_STORE_SEARCH_URL,
       iosDownloadURL: APP_STORE_SEARCH_URL,
       macDownloadURL: APP_STORE_SEARCH_URL,
       notes: {
-        en: 'SuperRay v1.0.0 official release featuring iOS 27 & macOS 27 Liquid Glass UI, 19 protocols, one-step universal subscription auto-setup (Base64, Clash YAML, sing-box JSON, .ovpn, .conf), macOS Per-App Global VPN, 4-mode Load Balancer, and Clash/Xray split-routing rules.',
-        'zh-Hans': 'SuperRay v1.0.0 正式发布：原生 iOS 27 / macOS 27 液态玻璃界面，支持 19 种协议、全格式订阅一键自动配置（Base64、Clash YAML、sing-box JSON、.ovpn、.conf）、macOS 指定应用全局 VPN、四模式负载均衡及 Clash / Xray 分流规则导入。',
-        'zh-Hant': 'SuperRay v1.0.0 正式發佈：原生 iOS 27 / macOS 27 液態玻璃介面，支援 19 種協議、全格式訂閱一鍵自動設定（Base64、Clash YAML、sing-box JSON、.ovpn、.conf）、macOS 指定應用全域 VPN、四模式負載均衡及 Clash / Xray 分流規則匯入。',
-        ja: 'SuperRay v1.0.0 正式リリース：iOS 27 / macOS 27 Liquid Glass UI、19プロトコル、全形式サブスク自動構成（Base64、Clash YAML、sing-box JSON、.ovpn、.conf）、macOS 指定アプリ別グローバルVPN、Clash / Xray ルール取込対応。',
-        ko: 'SuperRay v1.0.0 정식 출시: iOS 27 / macOS 27 Liquid Glass UI, 19종 프로토콜, 통합 구독 자동 설정(Base64, Clash YAML, sing-box JSON, .ovpn, .conf), macOS 지정 앱 글로벌 VPN 및 Clash / Xray 규칙 가져오기 지원.',
-        ru: 'Официальный релиз SuperRay v1.0.0: интерфейс Liquid Glass, 19 протоколов, автонастройка универсальных подписок (Base64, Clash YAML, sing-box JSON, .ovpn, .conf), Per-App Global VPN на macOS и импорт правил Clash / Xray.',
-        es: 'Lanzamiento oficial de SuperRay v1.0.0 con interfaz Liquid Glass, 19 protocolos, autoconfiguración universal de suscripciones (Base64, Clash YAML, sing-box JSON, .ovpn, .conf), VPN Global por App en macOS e importación Clash / Xray.',
-        fr: 'Sortie officielle de SuperRay v1.0.0 : interface Liquid Glass, 19 protocoles, auto-configuration universelle d’abonnements (Base64, Clash YAML, sing-box JSON, .ovpn, .conf), VPN Global par Application sur macOS et import Clash / Xray.'
+        en: 'SuperRay v1.0.0 release for iPhone, iPad, and Mac: 19 protocols, one-step Clash/sing-box/Base64 subscription setup, macOS Per-App Global VPN, 4-mode load balancing, and Xray/Clash split-routing.',
+        'zh-Hans': 'SuperRay v1.0.0 正式发布（iPhone · iPad · Mac）：支持 19 种协议、Clash/sing-box/Base64 订阅一键自动配置、macOS 指定应用全局 VPN、四模式负载均衡与 Xray/Clash 分流规则。',
+        'zh-Hant': 'SuperRay v1.0.0 正式發佈（iPhone · iPad · Mac）：支援 19 種協議、Clash/sing-box/Base64 訂閱一鍵自動設定、macOS 指定應用全域 VPN、四模式負載均衡與 Xray/Clash 分流規則。',
+        ja: 'SuperRay v1.0.0 リリース（iPhone・iPad・Mac）：19プロトコル、Clash/sing-box/Base64 サブスク自動設定、macOS 指定アプリ別VPN、4モード負荷分散、Xray/Clash 分流ルール対応。',
+        ko: 'SuperRay v1.0.0 출시 (iPhone · iPad · Mac): 19종 프로토콜, Clash/sing-box/Base64 구독 자동 설정, macOS 앱별 글로벌 VPN, 4모드 로드 밸런싱 및 Xray/Clash 규칙 지원.',
+        ru: 'Релиз SuperRay v1.0.0 для iPhone, iPad и Mac: 19 протоколов, автонастройка подписок Clash/sing-box/Base64, Per-App VPN на macOS и правила Xray/Clash.',
+        es: 'Lanzamiento de SuperRay v1.0.0 para iPhone, iPad y Mac: 19 protocolos, suscripciones automáticas Clash/sing-box/Base64, VPN por App en macOS y reglas Xray/Clash.',
+        fr: 'Sortie de SuperRay v1.0.0 pour iPhone, iPad et Mac : 19 protocoles, abonnements auto-configurés Clash/sing-box/Base64, VPN par App sur macOS et règles Xray/Clash.'
       }
     },
     null,
@@ -235,14 +372,20 @@ for (const localeMeta of LOCALES_META) {
   }
 }
 
+const mdMirrors = buildRouteMarkdownMirrors();
+for (const [relMd, mdContent] of Object.entries(mdMirrors)) {
+  writeDistFile(relMd, mdContent);
+}
+
 writeDistFile(
   '404.html',
-  `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>404 — SuperRay</title><link rel="stylesheet" href="/assets/main.css"></head><body><main class="wrap" style="min-height:85vh;display:flex;align-items:center;justify-content:center;text-align:center;"><div class="sr-surface-group" style="max-width:440px;padding:32px;"><h1 style="margin:0 0 10px;">404</h1><p style="margin:0 0 20px;color:var(--ink-2);">Page not found on superray.net.</p><a class="btn-brand" href="/">SuperRay Home</a></div></main></body></html>`
+  `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>404 — SuperRay</title><meta name="robots" content="noindex"><link rel="stylesheet" href="/assets/main.css"></head><body><main class="wrap" style="min-height:85vh;display:flex;align-items:center;justify-content:center;text-align:center;"><div class="sr-surface-group" style="max-width:440px;padding:32px;"><h1 style="margin:0 0 10px;">404</h1><p style="margin:0 0 20px;color:var(--ink-2);">Page not found on superray.net.</p><a class="btn-brand" href="/">SuperRay Home</a></div></main></body></html>`
 );
 writeDistFile('sitemap.xml', buildSitemapXml());
 writeDistFile('robots.txt', buildRobotsTxt());
+writeDistFile('.well-known/security.txt', buildSecurityTxt());
 writeDistFile('llms.txt', buildLlmsTxt());
-writeDistFile('llms-full.txt', buildLlmsFullTxt());
+writeDistFile('llms-full.txt', buildLlmsFullTxt(mdMirrors));
 const verJson = buildVersionManifestJson();
 writeDistFile('version.json', verJson);
 writeDistFile('api/v1/version.json', verJson);
@@ -252,9 +395,10 @@ writeDistFile(
     {
       name: 'SuperRay',
       short_name: 'SuperRay',
+      description: en.pageSeo.home.description,
       start_url: '/',
       display: 'standalone',
-      background_color: '#f6f7f9',
+      background_color: '#f5f6f9',
       theme_color: '#066ff0',
       icons: [
         { src: '/assets/icons/icon-192.png', sizes: '192x192', type: 'image/png' },
@@ -266,4 +410,4 @@ writeDistFile(
   )
 );
 
-console.log(`[SuperRay SSG] Built ${pageCount} dedicated multi-page localized static HTML pages + SEO/GEO manifests in ${Date.now() - startedAt}ms.`);
+console.log(`[SuperRay SSG] Built ${pageCount} localized HTML pages + 6 GEO Markdown mirrors + SEO/GEO manifests in ${Date.now() - startedAt}ms.`);

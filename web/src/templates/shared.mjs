@@ -13,7 +13,7 @@ export const PAGE_ROUTES = [
   { key: 'download', slug: 'download' }
 ];
 
-// Note: Traditional Chinese uses Hong Kong SAR flag ('hk') per brand specification
+// Traditional Chinese uses Hong Kong SAR flag ('hk') per brand specification
 export const LOCALES_META = [
   { code: 'en', htmlLang: 'en', ogLocale: 'en_US', slug: '', flag: 'us', nativeName: 'English', hreflangs: ['en'] },
   { code: 'zh-Hans', htmlLang: 'zh-CN', ogLocale: 'zh_CN', slug: 'zh-cn', flag: 'cn', nativeName: '简体中文', hreflangs: ['zh-Hans', 'zh-CN'] },
@@ -78,7 +78,18 @@ function buildJsonLd(localeMeta, t, pageKey, pageSlug, pageTitle, pageDesc) {
       name: TECH_PROVIDER_LEGAL,
       url: SITE_ORIGIN,
       email: SUPPORT_EMAIL,
-      logo: `${SITE_ORIGIN}/assets/icons/icon-512.png`,
+      logo: {
+        '@type': 'ImageObject',
+        url: `${SITE_ORIGIN}/assets/icons/icon-512.png`,
+        width: 512,
+        height: 512
+      },
+      contactPoint: {
+        '@type': 'ContactPoint',
+        contactType: 'technical support',
+        email: SUPPORT_EMAIL,
+        availableLanguage: LOCALES_META.map((l) => l.htmlLang)
+      },
       description: t.seo.orgDescription
     },
     {
@@ -96,12 +107,19 @@ function buildJsonLd(localeMeta, t, pageKey, pageSlug, pageTitle, pageDesc) {
       url: homeUrl,
       softwareVersion: APP_VERSION,
       applicationCategory: 'NetworkingApplication',
-      applicationSubCategory: 'Native Protocol Visualization & IP Split-Routing Client Tool',
-      operatingSystem: 'iOS, iPadOS, macOS',
+      applicationSubCategory: 'Native Multi-Protocol & IP Split-Routing Client Tool',
+      operatingSystem: 'iOS 17.0+, iPadOS 17.0+, macOS 14.0+',
+      softwareRequirements: 'iPhone (iOS 17+), iPad (iPadOS 17+), or Mac (macOS 14+ Apple Silicon)',
       inLanguage: LOCALES_META.map((l) => l.htmlLang),
       image: `${SITE_ORIGIN}/assets/og-cover.png`,
+      screenshot: [
+        `${SITE_ORIGIN}/assets/screenshots/ipad-connect-light.png`,
+        `${SITE_ORIGIN}/assets/screenshots/iphone-connected-light.png`,
+        `${SITE_ORIGIN}/assets/screenshots/wide-routing-light.png`
+      ],
       description: t.seo.description,
       featureList: t.seo.featureList,
+      author: { '@id': `${SITE_ORIGIN}/#organization` },
       creator: { '@id': `${SITE_ORIGIN}/#organization` },
       downloadUrl: APP_STORE_SEARCH_URL,
       offers: {
@@ -133,12 +151,43 @@ function buildJsonLd(localeMeta, t, pageKey, pageSlug, pageTitle, pageDesc) {
       about: { '@id': `${SITE_ORIGIN}/#software` },
       speakable: {
         '@type': 'SpeakableSpecification',
-        cssSelector: ['h1', '.lead-prose']
+        cssSelector: ['h1', '.lead-prose', '.faq-body']
       }
     }
   ];
 
-  if (pageKey === 'download' || pageKey === 'home') {
+  // GEO Entity List for all 19 Supported Protocols on /architecture/
+  if (pageKey === 'architecture' && t.protocols && Array.isArray(t.protocols.groups)) {
+    const allProtos = t.protocols.groups.flatMap((g) => g.items);
+    graph.push({
+      '@type': 'ItemList',
+      '@id': `${pageUrl}#protocols-list`,
+      name: t.protocols.title,
+      description: t.protocols.subtitle,
+      numberOfItems: allProtos.length,
+      itemListElement: allProtos.map((name, i) => ({
+        '@type': 'ListItem',
+        position: i + 1,
+        name
+      }))
+    });
+  }
+
+  // GEO HowTo + FAQPage on /download/
+  if (pageKey === 'download') {
+    if (t.dl && Array.isArray(t.dl.steps)) {
+      graph.push({
+        '@type': 'HowTo',
+        '@id': `${pageUrl}#quickstart`,
+        name: t.dl.stepsHeading,
+        step: t.dl.steps.map((st, idx) => ({
+          '@type': 'HowToStep',
+          position: idx + 1,
+          name: st.title,
+          text: st.desc
+        }))
+      });
+    }
     graph.push({
       '@type': 'FAQPage',
       '@id': `${pageUrl}#faqpage`,
@@ -155,10 +204,14 @@ function buildJsonLd(localeMeta, t, pageKey, pageSlug, pageTitle, pageDesc) {
 }
 
 export function renderDocumentShell({ localeMeta, t, pageKey, pageSlug, pageTitle, pageDesc, mainHtml }) {
+  const seoEntry = t.pageSeo && t.pageSeo[pageKey];
+  const resolvedTitle = (seoEntry && seoEntry.title) || pageTitle;
+  const resolvedDesc = (seoEntry && seoEntry.description) || pageDesc;
+
   const canonicalUrl = `${SITE_ORIGIN}${localeUrlPath(localeMeta.slug, pageSlug)}`;
   const homeHref = localeUrlPath(localeMeta.slug, '');
+  const mdTwinHref = `${SITE_ORIGIN}/${pageSlug ? `${pageSlug}/` : ''}index.md`;
 
-  // Complete 6-Item Top Navigation Bar
   const navItems = [
     { key: 'home', slug: '', label: t.pages.navHome },
     { key: 'architecture', slug: 'architecture', label: t.nav.architecture },
@@ -194,12 +247,12 @@ export function renderDocumentShell({ localeMeta, t, pageKey, pageSlug, pageTitl
     .map((l) => `  <meta property="og:locale:alternate" content="${l.ogLocale}">`)
     .join('\n');
 
-  // Automatic Device-Language Matching on Default English Root Pages (English fallback if unsupported; crawlers excluded)
+  // Automatic Device-Language Matching on Default English Pages (English fallback; bots & crawlers excluded)
   const autoLocaleMatchScript =
     localeMeta.code === 'en'
       ? `
         var ua = navigator.userAgent || '';
-        var isBot = /bot|crawl|spider|slurp|gptbot|oai-search|claudebot|perplexity|google-extended|applebot|bingpreview|lighthouse/i.test(ua);
+        var isBot = /bot|crawl|spider|slurp|gptbot|oai-search|chatgpt|claudebot|perplexity|google-extended|applebot|bingpreview|lighthouse/i.test(ua);
         if (!isBot && !navigator.webdriver) {
           var pref = localStorage.getItem('superray_preferred_locale');
           if (!pref) {
@@ -229,34 +282,40 @@ export function renderDocumentShell({ localeMeta, t, pageKey, pageSlug, pageTitl
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>${escapeHtml(pageTitle)}</title>
-  <meta name="description" content="${escapeHtml(pageDesc)}">
+  <title>${escapeHtml(resolvedTitle)}</title>
+  <meta name="description" content="${escapeHtml(resolvedDesc)}">
   <meta name="keywords" content="${escapeHtml(t.seo.keywords)}">
   <meta name="author" content="${TECH_PROVIDER_LEGAL}">
-  <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
-  <meta name="theme-color" content="#f6f7f9" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#0a0a0c" media="(prefers-color-scheme: dark)">
+  <meta name="application-name" content="SuperRay">
+  <meta name="apple-mobile-web-app-title" content="SuperRay">
+  <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1">
+  <meta name="theme-color" content="#f5f6f9" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#07080c" media="(prefers-color-scheme: dark)">
 
   <link rel="canonical" href="${canonicalUrl}">
 ${buildHreflangLinks(pageSlug)}
-  <link rel="alternate" type="text/markdown" href="${SITE_ORIGIN}/llms.txt" title="SuperRay LLM Overview">
-  <link rel="alternate" type="text/markdown" href="${SITE_ORIGIN}/llms-full.txt" title="SuperRay Complete LLM Reference">
+  <link rel="sitemap" type="application/xml" title="Sitemap" href="${SITE_ORIGIN}/sitemap.xml">
+  <link rel="alternate" type="text/markdown" href="${mdTwinHref}" title="SuperRay Page Markdown (GEO)">
+  <link rel="alternate" type="text/markdown" href="${SITE_ORIGIN}/llms.txt" title="SuperRay LLM Index">
+  <link rel="alternate" type="text/markdown" href="${SITE_ORIGIN}/llms-full.txt" title="SuperRay Full LLM Reference">
 
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="SuperRay">
-  <meta property="og:title" content="${escapeHtml(pageTitle)}">
-  <meta property="og:description" content="${escapeHtml(pageDesc)}">
+  <meta property="og:title" content="${escapeHtml(resolvedTitle)}">
+  <meta property="og:description" content="${escapeHtml(resolvedDesc)}">
   <meta property="og:url" content="${canonicalUrl}">
   <meta property="og:locale" content="${localeMeta.ogLocale}">
 ${altOgLocales}
   <meta property="og:image" content="${SITE_ORIGIN}/assets/og-cover.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="SuperRay — Native Multi-Protocol & IP Split-Routing Client for iPhone, iPad & Mac">
 
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="${escapeHtml(pageTitle)}">
-  <meta name="twitter:description" content="${escapeHtml(pageDesc)}">
+  <meta name="twitter:title" content="${escapeHtml(resolvedTitle)}">
+  <meta name="twitter:description" content="${escapeHtml(resolvedDesc)}">
   <meta name="twitter:image" content="${SITE_ORIGIN}/assets/og-cover.png">
+  <meta name="twitter:image:alt" content="SuperRay — Native Multi-Protocol & IP Split-Routing Client for iPhone, iPad & Mac">
 
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
   <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
@@ -274,7 +333,7 @@ ${altOgLocales}
   </script>
 
   <script type="application/ld+json">
-${buildJsonLd(localeMeta, t, pageKey, pageSlug, pageTitle, pageDesc)}
+${buildJsonLd(localeMeta, t, pageKey, pageSlug, resolvedTitle, resolvedDesc)}
   </script>
 </head>
 <body>
@@ -354,9 +413,9 @@ ${mainHtml}
       </div>
 
       <div class="footer-compact-bottom">
-        <p class="footer-short-note">${escapeHtml(t.footer.shortNotice || t.hero.toolNoticeBody)}</p>
+        <p class="footer-short-note">${escapeHtml(t.footer.shortNotice)}</p>
         <p class="footer-legal-meta">
-          © ${new Date().getFullYear()} ${escapeHtml(t.specs.techProviderLabel)}: ${TECH_PROVIDER_LEGAL} · SuperRay v${APP_VERSION}
+          © ${new Date().getFullYear()} ${escapeHtml(t.specs.techProviderLabel)}: ${TECH_PROVIDER_LEGAL} · SuperRay v${APP_VERSION} · <a href="/llms.txt" class="mono" style="text-decoration:underline;text-underline-offset:2px;">llms.txt</a>
         </p>
       </div>
     </div>

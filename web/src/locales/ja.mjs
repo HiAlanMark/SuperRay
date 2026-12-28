@@ -1,289 +1,274 @@
 export default {
+  "pageSeo": {
+    "home": {
+      "title": "SuperRay 公式 — iPhone・iPad・Mac 対応ネイティブマルチプロトコル＆IP分流クライアントツール",
+      "description": "SuperRay は iPhone・iPad・Mac 向けのネイティブ通信プロトコルクライアント＆IPスプリットルーティングツールです。19プロトコル、Clash/sing-box/Base64 サブスク自動設定、macOS アプリ別VPN、4モード負荷分散に対応。100%ローカル動作・ゼロログ。"
+    },
+    "architecture": {
+      "title": "対応プロトコルとローカル設計（VLESS・WireGuard・Hysteria2・IKEv2 等19種）— SuperRay",
+      "description": "100%端末内で完結する SuperRay のクライアント構造、19種類の対応プロトコル、全形式サブスクリプション自動構成、4段階の接続トラブル診断を解説。"
+    },
+    "routing": {
+      "title": "国別IPスプリットルーティング・Clash/Xrayルール取込・Wi-Fi自動切替 — SuperRay",
+      "description": "宛先IPの国・地域に応じた分流、Xray JSON・Clash YAML・Surge .list ルール取込、Wi-Fi SSID・モバイル通信・有線LANごとの自動接続とコントロールセンター切替に対応。"
+    },
+    "macos": {
+      "title": "macOS 指定アプリ別グローバルVPN・メニューバー速度モニター＆診断ツール — SuperRay",
+      "description": "Mac 上で選択したアプリと子プロセスのみをトンネル経由にし、他アプリは直結を維持。メニューバー常駐ボード、HTTP/TLS解析、ルート検証、DNS診断、画面QR読取を搭載。"
+    },
+    "privacy": {
+      "title": "プライバシーポリシー・Apple システム権限一覧・オープンソース公開 — SuperRay",
+      "description": "SuperRay のゼロログ・ローカル実行モデル、要求するすべてのシステム権限の用途、および統合されているオープンソースライセンスを透明に公開します。"
+    },
+    "download": {
+      "title": "SuperRay をダウンロード (iPhone・iPad・Mac) — 買い切りで最大10台対応",
+      "description": "Apple App Store で配信中。1回の買い切り購入で同じ Apple ID の iPhone・iPad・Mac 最大10台まで利用可能。月額課金なし・アカウント登録不要。"
+    }
+  },
   "seo": {
-    "title": "SuperRay 公式サイト — iPhone・iPad・Mac 向けネイティブプロトコル接続＆IPスプリットルーティングツール",
-    "description": "SuperRay は iPhone、iPhone Duo、iPad、macOS 向けに設計された iOS 27 / macOS 27 Liquid Glass ネイティブのネットワークプロトコル可視化・IP分流クライアントツールです。19種類のプロトコル、全形式サブスクリプション自動設定（Base64、Clash YAML、sing-box JSON、.ovpn、.conf）、macOS アプリ別グローバルVPN、4モード負荷分散、Clash / Xray ルール取込に対応。100%ローカル動作・ゼロログ。",
-    "keywords": "SuperRay, Apple ネットワーククライアント, プロトコル分流ツール, macOS アプリ別VPN, IPスプリットルーティング, VLESS, WireGuard, Hysteria2, IKEv2, OpenVPN, Tor, Clash ルール, Xray, Liquid Glass",
-    "orgDescription": "Dcom Group Limited は、Apple プラットフォーム向けネイティブプロトコル可視化・ルーティングツール SuperRay の技術提供元（ソフトウェア開発元）です。",
+    "title": "SuperRay 公式 — iPhone・iPad・Mac 対応ネイティブマルチプロトコル＆IP分流クライアントツール",
+    "description": "SuperRay は iPhone・iPad・Mac 向けのネイティブ通信プロトコルクライアント＆IPスプリットルーティングツールです。19プロトコル、Clash/sing-box/Base64 サブスク自動設定、macOS アプリ別VPN、4モード負荷分散に対応。100%ローカル動作・ゼロログ。",
+    "keywords": "SuperRay, Apple ネットワーククライアント, プロキシクライアント Mac iOS, macOS アプリ別VPN, IP分流, VLESS REALITY, WireGuard, Hysteria2, TUIC, MASQUE, IKEv2, OpenVPN, Tor, Clash YAML, sing-box JSON, Xray ルール",
+    "orgDescription": "Dcom Group Limited は Apple デバイス向けネイティブマルチプロトコル接続・IP分流クライアントツール SuperRay の技術提供元です。",
     "featureList": [
-      "純粋なローカルプロトコル可視化・ルーティング管理クライアントツール（サーバー・回線の販売や中継は一切なし）",
-      "iOS 27 / macOS 27 Liquid Glass ネイティブ設計（iPhone・iPhone Duo・iPad・Mac 対応）",
-      "VLESS、VMess、Trojan、Shadowsocks、Hysteria2、MASQUE、TUIC v5、WireGuard、IKEv2、IPsec、OpenVPN、SSH、Tor など19プロトコル対応",
-      "全形式サブスクリプション＆設定のワンステップ自動構成（URI / Base64、Clash & Mihomo YAML、sing-box JSON、OpenVPN .ovpn、WireGuard .conf、.superray）と通信量・有効期限の自動同期",
-      "macOS 指定アプリ別グローバルVPN（選択したアプリと子プロセスのみをトンネル経由に制御）",
-      "複数国IPスプリットルーティング（現在地IP自動推薦、Xray JSON / Clash YAML / .list ルールインポート対応）",
-      "4戦略フラット負荷分散（ラウンドロビン、Google 204 最小遅延、最小負荷、同時リクエスト帯域集約）",
-      "AES-256-GCM ゼロ知識 iCloud 同期、Face ID / Touch ID ロック、ユーザーデータの収集・保存ゼロ",
-      "App Store 買い切りライセンス（1回の購入で最大10台の個人デバイスに対応）"
+      "iPhone・iPad・Mac 向けの純粋なローカル通信クライアントツール（独自サーバーを使用・回線販売や中継なし）",
+      "19種類の標準プロトコル：VLESS (REALITY / Vision)、VMess、Trojan、Shadowsocks (AEAD / 2022)、Hysteria2、MASQUE、TUIC v5、AnyTLS、ShadowTLS v3、WireGuard、IKEv2、IPsec、L2TP、OpenVPN、SSH、SOCKS5、HTTP/HTTPS、Tor (.onion)",
+      "URI/Base64、Clash/Mihomo YAML、sing-box JSON、.ovpn、WireGuard .conf サブスクリプションのワンステップ自動設定＆データ残量同期",
+      "macOS 指定アプリ別グローバルVPN（選択したアプリと子プロセスのみをトンネル経由にルーティング）",
+      "国別IPスプリットルーティング（現在地IPの任意推薦＋Xray JSON / Clash YAML / .list ルール取込）",
+      "4モード負荷分散（ラウンドロビン、HTTP 204 最小遅延、最小負荷、帯域集約）",
+      "Wi-Fi SSID・モバイル通信・有線LANごとの自動接続＆iOS コントロールセンター即時切替",
+      "任意の AES-256-GCM 暗号化 iCloud 同期、Face ID 保護、ログ収集ゼロ",
+      "App Store 1回買い切り（同一 Apple ID で最大10台の個人デバイスに対応）"
     ]
   },
   "nav": {
     "architecture": "プロトコル",
-    "features": "主な機能",
-    "protocols": "19プロトコル",
     "macosPro": "macOS",
-    "faq": "FAQ",
-    "toggleTheme": "ライト／ダーク外観を切り替え"
+    "toggleTheme": "ライト／ダーク外観を切替"
   },
   "pages": {
-    "navHome": "ホーム",
+    "navHome": "概要",
     "navRouting": "IP分流",
     "navPrivacy": "プライバシー・OSS",
     "navDownload": "ダウンロード",
-    "devicesStatLabel": "個人デバイス対応",
-    "zeroLogsStatLabel": "通信ログ保存",
+    "statProtocols": "対応プロトコル",
+    "statDevices": "対応デバイス上限",
+    "statLocal": "端末内ローカル処理",
+    "statLogs": "通信ログ保存",
+    "homeCtaTitle": "iPhone・iPad・Mac をひとつのツールで。",
+    "homeCtaSub": "App Store 買い切り・アカウント登録不要。1つの Apple ID で最大10台の個人端末に対応します。",
     "transparencyCardTitle": "プライバシー・権限・オープンソース公開",
-    "transparencyCardBody": "100%ローカル動作、アカウント不要。すべてのシステム権限の用途と統合オープンソースコンポーネントを透明に公開しています。",
+    "transparencyCardBody": "100%ローカル実行、アカウント登録不要。すべてのシステム権限の用途とオープンソースコンポーネントを明確に公開しています。",
+    "privacyPillar1": "100% ローカル実行",
+    "privacyPillar2": "アカウント登録不要",
+    "privacyPillar3": "AES-256-GCM 任意同期",
+    "privacyPillar4": "オープンソース公開",
+    "routingWorkbenchTitle": "ローカル GeoIP＆ルール判定プレビュー",
+    "routingPill1": "国別 GeoIP 分流",
+    "routingPill2": "Xray · Clash · .list",
+    "routingPill3": "Wi-Fi / モバイル自動切替",
+    "sceneCardTitle": "ネットワーク環境別ルール例",
+    "sceneRow1Left": "Wi-Fi · 自宅 / オフィス",
+    "sceneRow1Right": "ダイレクト待機",
+    "sceneRow2Left": "Wi-Fi · 公衆スポット",
+    "sceneRow2Right": "東京 · VLESS",
+    "sceneRow3Left": "モバイル通信 · 5G / LTE",
+    "sceneRow3Right": "アジア最小遅延プール",
+    "macWindowTitle": "SuperRay — macOS ネイティブ · Apple Silicon",
+    "macPill1": "アプリ別ソケット制御",
+    "macPill2": "メニューバー速度＆通信量",
+    "macPill3": "待機CPU < 0.5%",
+    "macRouterTitle": "プロセス別ソケットルーター",
+    "macIdleBadge": "待機CPU < 0.5%",
+    "macAppsActiveUnit": "アプリをトンネル経由",
+    "seatBadgeMain": "1 Apple ID · 最大10台のデバイス",
+    "seatBadgeSub": "1回買い切り · サブスク課金なし",
     "routePreviewHeading": "リアルタイム経路判定",
-    "macToolCaptureDesc": "HTTP/HTTPS 接続メタデータとレイテンシをローカルで確認。",
-    "macToolSandboxDesc": "任意のドメイン・IP・アプリがどの分流ルールに一致するか即座に検証。",
-    "macToolDnsDesc": "DoH・DoT・UDP リゾルバの応答を並べて比較しDNS汚染を特定。",
-    "macToolQrTitle": "画面QRスキャン",
-    "macToolQrDesc": "カメラを開かず Mac 画面上のQRコードを直接読み取り。",
-    "permissionsHeading": "システム権限の透明性一覧",
-    "permissionsSub": "SuperRay が要求する権限はすべて端末内での明確なネットワーク機能にのみ使用されます。",
+    "macToolCaptureDesc": "HTTP/HTTPS 接続メタデータ、TLS ハンドシェイク時間、適用アウトバウンドをローカルで確認。",
+    "macToolSandboxDesc": "任意のドメイン・IP・ローカルアプリがどの分流ルールに一致するかを即座にテスト。",
+    "macToolDnsDesc": "DoH・DoT・UDP リゾルバの応答速度と結果を比較し、DNS汚染を特定。",
+    "macToolQrTitle": "画面QRコード認識",
+    "macToolQrDesc": "カメラを使わず、Mac 画面上に表示されたQRコードをワンクリックで読み取り。",
+    "permissionsHeading": "システム権限の用途一覧",
+    "permissionsSub": "すべての権限はお使いの端末内での明確なネットワーク機能にのみ使用されます。",
     "permissionsList": [
       {
         "name": "NetworkExtension (仮想NIC utun)",
         "scope": "コアトンネル",
-        "desc": "端末内にローカル仮想ネットワークインターフェースを作成し、設定されたプロトコルと分流ルールに従ってパケットを転送します。"
+        "desc": "端末内に仮想インターフェースを作成し、設定されたプロトコルと分流ルールに従ってパケットを転送します。"
       },
       {
         "name": "プロセス別ソケット識別 (macOS)",
         "scope": "macOS 任意",
-        "desc": "Darwin libproc により対象アプリの通信のみを VPN 経由にする「指定アプリ別VPN」を実現します。通信内容は検査しません。"
+        "desc": "Darwin libproc で通信元アプリを識別し「指定アプリ別VPN」を実現します。通信内容は検査しません。"
       },
       {
-        "name": "カメラ・Mac画面QR読み取り",
+        "name": "カメラ＆画面QRスキャン",
         "scope": "手動実行時のみ",
-        "desc": "「QRコードをスキャン」を押した瞬間のみ単発起動します。バックグラウンド動作や画像の保存・送信は一切ありません。"
+        "desc": "「QRスキャン」を押した時のみ単発実行されます。バックグラウンド動作や画像の保存・送信はありません。"
       },
       {
         "name": "個人 iCloud コンテナ",
-        "scope": "任意 E2EE 同期",
-        "desc": "同期を有効にした場合のみ、端末内で AES-256-GCM 暗号化した設定をご自身の Apple iCloud に保存します。"
+        "scope": "任意同期",
+        "desc": "同期オン時のみ、端末内で AES-256-GCM 暗号化した設定をご自身の Apple iCloud に保存します。"
       },
       {
         "name": "Face ID / Touch ID",
-        "scope": "Secure Enclave",
-        "desc": "Apple 標準認証によりマスクされた認証情報とQRを保護します。生体情報はアプリに渡されません。"
+        "scope": "ローカル認証",
+        "desc": "Apple Secure Enclave が端末内で認証し、保護された鍵やQRを表示します。生体情報は取得しません。"
       },
       {
-        "name": "Wi-Fi SSID 取得",
-        "scope": "自動切替",
+        "name": "Wi-Fi 名 (SSID) の参照",
+        "scope": "任意自動化",
         "desc": "Wi-Fi ごとの自動接続ルールを有効にした場合のみローカルでネットワーク名を照合します。"
       }
     ],
-    "uiConnected": "接続済み",
-    "uiDisconnected": "未接続",
-    "uiTapHint": "クリスタルディスクをクリックして接続切替",
-    "uiByRegion": "地域別分流",
-    "uiRegionSub": "宛先IPの国・地域ごとに自動分流",
-    "uiGlobalProxy": "グローバル",
+    "uiByRegion": "国・地域別分流",
     "uiDirect": "ダイレクト",
-    "uiDownlink": "ダウンロード",
-    "uiUplink": "アップロード",
-    "uiLiveWaveform": "リアルタイム通信波形",
-    "uiLanDirect": "ローカルLAN機器間通信",
+    "uiLiveWaveform": "リアルタイム通信量",
+    "uiLanDirect": "ローカルLAN通信を許可",
     "uiAdBlock": "広告・トラッカー遮断",
     "uiBypassSelected": "選択地域を直結",
     "uiProxySelected": "選択地域のみ経由",
-    "uiAutoIpRecommend": "現在地IPの国を自動推薦（強制選択なし）",
-    "uiClickFlagsHint": "左側の国旗をクリックして経路判定をプレビュー：",
-    "exploreRoutingCta": "IP分流の詳細を見る",
-    "exploreMacCta": "macOS Pro を見る",
-    "uiControlCenterTitle": "コントロールセンター",
-    "uiControlCenterSub": "アプリを開かずワンタップ接続",
+    "uiAutoIpRecommend": "現在地IPの国を推薦（強制選択なし）",
+    "uiClickFlagsHint": "左側の国タグを切り替えてパケット経路をプレビュー：",
+    "uiControlCenterTitle": "iOS コントロールセンター",
+    "uiControlCenterSub": "アプリを開かずワンタップ切替",
     "uiTunnelVerdict": "トンネル (utun)",
-    "uiBlockedVerdict": "遮断済み"
+    "uiBlockedVerdict": "遮断"
   },
   "hero": {
-    "badge": "SuperRay v1.0.0",
     "platformsPill": "iPhone · iPad · Mac",
-    "titleLead": "Apple 端末のための、",
+    "titleLead": "Apple デバイスのための、",
     "titleHighlight": "ネイティブ接続＆分流ツール。",
-    "lead": "iPhone・iPad・Mac で独自ノードをシンプルに接続・IP分流。100%ローカル動作、ログ保存ゼロ。",
-    "toolNoticeTitle": "純粋なクライアントツール：",
-    "toolNoticeBody": "SuperRay はローカル接続と分流管理のみを提供します。ノードやVPN回線の販売・通信中継は一切行いません。",
+    "lead": "ご自身のサーバーやサブスクリプションを簡単設定。iPhone・iPad・Mac で国別IPやアプリ単位の精密な分流と通信診断をローカル完結で提供します。",
+    "toolFootnote": "純粋なクライアントツール — 独自ノードを使用。サーバー販売・通信中継・ログ収集は一切行いません。",
     "primaryCta": "App Store でダウンロード",
-    "secondaryCta": "仕組みを見る",
-    "trust1": "独自ノードを使用",
-    "trust2": "ローカル動作 · ゼロログ",
-    "trust3": "最大10台まで対応"
+    "secondaryCta": "プロトコルと仕組み"
   },
   "stage": {
-    "interactiveHint": "ガラスオーブをクリックして接続演出を体験",
-    "connectedStatus": "接続中 · 計測完了 38 ms",
-    "idleStatus": "待機中 · オーブをクリック",
     "tabConnect": "接続",
     "tabNodes": "ノード",
-    "tabRouting": "ルーティング",
-    "tabToolbox": "ツールボックス",
-    "tabSettings": "設定",
-    "menuBarTitle": "メニューバー常駐ボード",
-    "quotaSample": "通信量プール：128.4 GB / 500 GB",
-    "endpointLabel": "ユーザー設定ノード",
-    "perAppLabel": "macOS 指定アプリ別グローバルVPN",
-    "toolCapture": "パケット解析",
+    "tabRouting": "分流",
+    "tabCreate": "作成",
+    "tabToolbox": "macOS ネットワーク診断ツール",
+    "perAppLabel": "指定アプリ別グローバルVPN",
+    "toolCapture": "HTTP / TLS キャプチャ",
     "toolSandbox": "ルート検証",
-    "toolDns": "DNS汚染診断",
-    "toolBalancer": "負荷分散",
-    "iconStripLabel": "標準搭載 iOS 27 & macOS 27 アイコン：",
-    "iconAutoLight": "自動 / ライト",
-    "iconDark": "ダーク",
-    "iconBlue": "スターブルー"
+    "toolDns": "DNS チェック",
+    "toolBalancer": "負荷分散"
+  },
+  "bento": {
+    "title": "迷わないシンプルさと、プロ仕様の制御力。",
+    "subtitle": "iPhone・iPad・Mac で統一されたネイティブ設計。サブスクURLのワンタップ設定から、国別IP・Mac プロセス単位の分流まで直感的に扱えます。",
+    "cards": [
+      {
+        "title": "macOS 指定アプリ別グローバルVPN",
+        "body": "選択した Mac アプリ（Terminal、Xcode、Cursor、特定ブラウザ等とその子プロセス）のみをトンネル経由にし、他のアプリは通常回線で直結します。"
+      },
+      {
+        "title": "国別IP＆外部ルールセット分流",
+        "body": "現在地IPの国を控えめに推薦（強制選択なし）。国別の自由選択に加え、Xray JSON・Clash YAML・Surge .list ルールを即座にインポート可能。"
+      },
+      {
+        "title": "負荷分散＆ネットワーク自動切替",
+        "body": "ラウンドロビン、HTTP 204 最小遅延、最小負荷、帯域集約の4モードを搭載。Wi-Fi SSID・モバイル・有線LANごとに接続先を自動切替。"
+      },
+      {
+        "title": "19プロトコル＆全形式サブスク自動設定",
+        "body": "サブスクURLや設定ファイルを貼るだけでノード取込とデータ残量・期限の同期が完了。QR読取や解説付き手動フォームも備えています。"
+      },
+      {
+        "title": "暗号化同期＆ネイティブ軽量設計",
+        "body": "iPhone・iPad・Apple Silicon Mac に最適化。AES-256-GCM 暗号化 iCloud 同期、Face ID 保護、メニューバー通信量モニター、8言語に対応。"
+      }
+    ]
   },
   "arch": {
-    "eyebrow": "透明性の高いツール設計",
-    "title": "中継ゼロの純粋なローカルツール",
-    "subtitle": "SuperRay は現代のネットワークプロトコルを扱うための「SSHクライアント」や「ブラウザ」のような存在です。設定コンパイルも暗号化もルーティング判定もすべてお使いの Apple デバイス内で完結します。",
+    "title": "100% 端末内実行。通信中継ゼロ。",
+    "subtitle": "SuperRay は現代のプロトコルを扱うための SSH クライアントやブラウザのようなツールです。設定解析・暗号化・経路判定はすべてお使いの Apple 端末内で完結します。",
+    "pill1": "独自サーバーを使用",
+    "pill2": "100% ローカル処理",
+    "pill3": "19種類の標準プロトコル",
     "step1Title": "SuperRay クライアント（お使いの端末）",
-    "step1Body": "プロトコル設定の可視化コンパイル、Apple NetworkExtension (utun) とシステムプロキシ制御、オフライン GeoIP 分流判定、macOS アプリ別ソケット制御をローカル実行します。",
-    "step2Title": "ご自身のサーバー／ゲートウェイ",
-    "step2Body": "暗号化された通信はお使いの端末から、自前構築VPS・社内ゲートウェイ・サードパーティ製ノードへ直接送信されます。",
-    "step3Title": "目的のWebサービス・アプリ",
-    "step3Body": "指定した国・地域や対象アプリのみをトンネル経由にし、その他の国内通信はそのまま高速にダイレクト接続します。",
-    "zeroTitle": "中継ゼロ · アカウント登録不要 · ログ収集ゼロ：",
-    "zeroBody": "技術提供元 Dcom Group Limited はプロキシサーバーを一切運用せず、ユーザーの通信データに触れたり保存・売買したりすることは決してありません。",
+    "step1Body": "ノードとサブスクを解析し、Apple NetworkExtension (utun) やシステムプロキシ、オフライン GeoIP 分流、macOS アプリ別ルーティングを制御します。",
+    "step2Title": "ご自身のサーバー／サブスク接続先",
+    "step2Body": "暗号化された通信はお使いの端末から、自前VPS・社内ゲートウェイ・サードパーティ製ノードへ直接送信されます。",
+    "step3Title": "目的のWebサイト・アプリ",
+    "step3Body": "対象地域や指定アプリのみがトンネルを通過し、国内通信やLAN機器へはそのまま高速にダイレクト接続します。",
+    "zeroTitle": "中継サーバーなし · アカウント不要 · ログ保存ゼロ：",
+    "zeroBody": "技術提供元 Dcom Group Limited はプロキシサーバーを一切運用せず、通信データの収集・保存・取引を行いません。",
+    "compareHeading": "純クライアントツールと商用VPNサービスの違い",
     "tableHeaders": [
       "比較項目",
-      "SuperRay（ネイティブクライアントツール）",
+      "SuperRay（クライアントツール）",
       "一般的な商用VPNサービス"
     ],
     "tableRows": [
       [
-        "役割",
-        "ローカル動作のプロトコル可視化・接続・分流管理ソフトウェアツール",
-        "サーバー貸出と通信中継を含む月額サービス"
+        "位置付け",
+        "ローカルで動作するマルチプロトコル接続・分流管理ソフト",
+        "サーバー貸出と通信中継を含む回線サービス"
       ],
       [
-        "接続先サーバー",
-        "100% ユーザー自身が構築・取得したノードやサブスクURL（Clash / sing-box / Base64 / QR）",
-        "事業者が運用する固定サーバー群のみ"
+        "接続先の出所",
+        "ユーザー自身が設定（自前VPS・社内GW・外部サブスク）",
+        "事業者が提供する固定サーバー群のみ"
       ],
       [
         "対応プロトコル",
-        "19種類のプロトコル＋4戦略負荷分散＋多段チェーンを単一UIで統合",
-        "通常 1〜2 種類の独自方式に限定"
+        "19標準プロトコル＋4モード負荷分散＋多段チェーン",
+        "通常 1〜2 種類の専用方式に限定"
       ],
       [
         "ルーティング精度",
-        "複数国IP分流、Xray/Clash ルール取込、macOS アプリ別グローバルVPN",
+        "国別IP分流、Xray/Clash/.list ルール、macOS アプリ別VPN",
         "端末全体の一括オン／オフが中心"
       ],
       [
         "プライバシー経路",
-        "100% ローカル処理。開発元へ通信やログが送信されることは一切なし",
-        "すべての通信が事業者のサーバーを通過"
+        "100% 端末内処理。開発元を通信が通過することは一切なし",
+        "すべての通信が事業者サーバーを経由"
       ],
       [
-        "料金体系",
-        "App Store 一回買い切り（最大10台の個人端末で利用可能）",
-        "毎月または毎年の継続課金"
+        "料金モデル",
+        "App Store 1回買い切り（最大10台の個人端末）",
+        "月額または年額の継続課金"
       ]
     ],
     "workflow": {
-      "heading": "ノード作成から負荷分散、障害診断までを直感的に",
-      "sub": "各ステップをクリックすると、複雑なプロトコル設定や原因切り分けをシンプルに可視化した実際の画面を確認できます。",
+      "heading": "導入・負荷分散・原因切り分けをスマートに",
+      "sub": "複雑なプロトコル設定やトラブル診断を、整理されたネイティブUIで素早く完結できます。",
       "cards": [
         {
           "key": "create",
-          "title": "全形式サブスク自動設定＆ガイド付き手動作成",
-          "desc": "サブスクリプションURL（Base64、Clash / Mihomo YAML、sing-box JSON、.ovpn、.conf）を貼り付けるだけでノード解析と通信量同期を自動完了。カメラ／Mac画面QR読取や19プロトコルの基本・詳細・JSON手動作成にも対応します。",
-          "tags": "自動サブスク (Clash · sing-box · Base64) · QR · Basic / Advanced / JSON"
+          "title": "全形式サブスク自動設定＆ガイド付きフォーム",
+          "desc": "Base64、Clash/Mihomo YAML、sing-box JSON、.ovpn、.conf を貼るだけでノードと通信量枠を自動構成。QR読取や Basic / Advanced / JSON 編集にも対応。",
+          "tags": "Clash YAML · sing-box JSON · Base64 · QR · 手動フォーム"
         },
         {
           "key": "nodes",
-          "title": "4モード・フラット負荷分散",
-          "desc": "複数の直結ノードを単層の仮想高可用ノードに統合。ラウンドロビン、Google 204 最小遅延、最小負荷、並列帯域集約を選択可能です。",
-          "tags": "Round-Robin · 204 最小遅延 · 最小負荷 · 帯域集約"
+          "title": "4モード・マルチノード負荷分散",
+          "desc": "複数ノードを高可用プールに統合。ラウンドロビン、HTTP 204 最小遅延、最小負荷、並列帯域集約から選択可能です。",
+          "tags": "Round-Robin · HTTP 204 最小遅延 · 最小負荷 · 帯域集約"
         },
         {
           "key": "diagnosis",
-          "title": "4段階の接続トラブル精密診断",
-          "desc": "HTTP 204 実測プローブに加え、接続失敗時は「ローカル通信 → DNS名前解決 → ポート到達性 → プロトコル認証」の4段階で原因を特定します。",
+          "title": "4段階の接続トラブル診断",
+          "desc": "HTTP 204 実測プローブに加え、接続失敗時は「ローカル通信 → DNS解決 → ポート到達 → プロトコル認証」の順で原因を特定します。",
           "tags": "ローカル通信 → DNS → ポート → 認証ハンドシェイク"
         }
       ]
-    },
-    "compareHeading": "純クライアントツールと商用VPNサービスの違い"
-  },
-  "bento": {
-    "eyebrow": "プロ仕様の深さと Apple の美意識",
-    "title": "デスクトップ級の精密制御を、誰もが迷わない直感UIで",
-    "subtitle": "iOS 27 / macOS 27 の Liquid Glass デザイン言語を採用。初心者向けの分かりやすいガイド付きフォームから、エンジニア向けの診断スイートまでシームレスに統合しています。",
-    "cards": [
-      {
-        "title": "macOS 指定アプリ別グローバルVPN＆診断ツール群",
-        "body": "Mac 上で特定のアプリ（Terminal、Xcode、Cursor、特定ブラウザ等とその子プロセス）だけをグローバルVPN経由にし、他のアプリは通常回線で直結可能。一体型アダプティブウィンドウ、メニューバー常駐のリアルタイム通信速度＆通信量ボード、HTTP/HTTPS パケットキャプチャ、ルート判定サンドボックス、DNS汚染比較、画面上のQRコード直接読み取りを搭載。",
-        "tags": [
-          "指定アプリ別VPN",
-          "utun / システムプロキシ",
-          "パケット解析",
-          "メニューバー常駐",
-          "画面QRスキャン"
-        ]
-      },
-      {
-        "title": "複数国IPスプリットルーティング＆外部ルール連携",
-        "body": "現在のIPアドレスから国・地域を自動判別してスマート推薦（勝手に強制選択せず、接続時の確認ダイアログにも対応）。240以上の高精細3:2比率国旗を備え、Xray JSON、Clash YAML / Rule-Provider、Surge .list / .conf、superray://routing リンクのワンタップ取込に対応します。",
-        "tags": [
-          "現在地IP自動推薦",
-          "Xray JSON",
-          "Clash YAML",
-          ".list ルール集",
-          "GeoIP DB更新"
-        ]
-      },
-      {
-        "title": "4戦略プロフェッショナル負荷分散",
-        "body": "複数の直結ノードを束ねて仮想ノードを作成（循環参照を防ぐ単層フラット設計）。ラウンドロビン、Google generate_204 実測遅延優先、最小負荷優先、さらに複数ノードへ同時リクエストして帯域を引き上げる並列集約モードを備えています。",
-        "tags": [
-          "ラウンドロビン",
-          "Google 204 低遅延優先",
-          "負荷ベース選択",
-          "並列帯域集約"
-        ]
-      },
-      {
-        "title": "ネットワーク環境オートメーション＆コントロールセンター",
-        "body": "Wi-Fi の SSID ごと、モバイル通信、Mac の有線LANごとに自動接続ノード・負荷分散・ダイレクト待機を個別設定。有効なノードが設定されていれば、iOS コントロールセンターからアプリを開かずにワンタップで即時接続できます。",
-        "tags": [
-          "SSID別自動接続",
-          "モバイル / 有線LAN連動",
-          "コントロールセンター即時切替",
-          "Dynamic Island"
-        ]
-      },
-      {
-        "title": "ゼロ知識 E2EE iCloud 同期＆カスタム通信量プール",
-        "body": "端末側 AES-256-GCM 暗号化による iCloud 同期、Face ID / Touch ID による認証情報・QR保護、他アプリへの誤遷移を防ぐ superray:// 共有フォーマット、単一ノードまたは複数ノード合算の月次データ通信量管理を完備。",
-        "tags": [
-          "AES-256-GCM iCloud",
-          "Face ID 保護",
-          "superray:// 安全共有",
-          "月次通信量プール"
-        ]
-      },
-      {
-        "title": "Apple 全フォームファクタ＆8言語リアルタイム切替",
-        "body": "iPhone（縦向き・横向き）、iPhone Duo 折りたたみ2画面、iPad 空間スプリット表示、Apple Silicon Mac（アイドル時CPU負荷 0.5% 未満）に完全最適化。日本語・英語・中国語（簡体/繁体）・韓国語・ロシア語・スペイン語・フランス語に対応。",
-        "tags": [
-          "iPhone & iPhone Duo",
-          "iPad 最適化",
-          "macOS ネイティブ",
-          "8言語対応"
-        ]
-      }
-    ]
+    }
   },
   "protocols": {
-    "eyebrow": "マルチプロトコル互換マトリクス",
-    "title": "19種類のプロトコル＆負荷分散",
-    "subtitle": "Base64、Clash / Mihomo YAML、sing-box JSON、.ovpn、WireGuard .conf 等のサブスクリプションURLからワンタップで自動設定・通信量同期が可能。カメラ／Mac画面QR読取や解説付き手動作成フォームも完備しています。",
+    "title": "19種類の標準プロトコルに対応",
+    "subtitle": "各プロトコルの最新公式仕様に準拠。サブスクリプション一括取込、QRスキャン、項目解説付きの手動作成に対応しています。",
     "groups": [
       {
         "title": "モダン TLS・高耐性トランスポート",
-        "desc": "XTLS-Vision、REALITY、WebSocket、gRPC、HTTPUpgrade、XHTTP を視覚的に構成。",
+        "desc": "XTLS-Vision、REALITY、WebSocket、gRPC、HTTPUpgrade、XHTTP、ECH に対応。",
         "items": [
           "VLESS (REALITY / Vision)",
           "VMess",
@@ -293,8 +278,8 @@ export default {
         ]
       },
       {
-        "title": "QUIC・高速UDPプロトコル",
-        "desc": "高パケットロス環境や長距離回線に強い HTTP/3 および高速UDPトンネル。",
+        "title": "QUIC・高速低遅延 UDP",
+        "desc": "パケットロスや長距離回線に強い HTTP/3 および高速 UDP トンネル。",
         "items": [
           "Hysteria2",
           "MASQUE (HTTP/3)",
@@ -303,8 +288,8 @@ export default {
         ]
       },
       {
-        "title": "定番暗号スイート＆標準プロキシ",
-        "desc": "AEAD / SS-2022 暗号スイートと開発現場で標準的なプロキシトンネル。",
+        "title": "定番暗号＆開発用プロキシ",
+        "desc": "AEAD / Shadowsocks-2022 暗号スイートと標準的な開発向けプロキシ。",
         "items": [
           "Shadowsocks (AEAD / 2022)",
           "SSH トンネル",
@@ -313,8 +298,8 @@ export default {
         ]
       },
       {
-        "title": "エンタープライズ＆Apple 標準VPN",
-        "desc": "iPhone・iPad・Mac すべてで企業ゲートウェイや標準VPN規格に対応。",
+        "title": "エンタープライズ＆標準VPN",
+        "desc": "iPhone・iPad・Mac で社内ゲートウェイや標準VPN規格に接続。",
         "items": [
           "IKEv2",
           "Cisco IPsec",
@@ -323,193 +308,162 @@ export default {
         ]
       },
       {
-        "title": "オニオン匿名通信＆高度なトポロジー",
-        "desc": "3ホップ Tor オニオンルーティングおよび多段中継チェーン構成。",
+        "title": "オニオン匿名通信＆多段構成",
+        "desc": "3ホップ Tor オニオン回線、多段中継チェーン、負荷分散プール。",
         "items": [
-          "Tor オニオンルーティング (.onion)",
-          "Multi-Hop 多段チェーン",
+          "Tor (.onion)",
+          "Multi-Hop チェーン",
           "4モード負荷分散"
         ]
       }
     ]
   },
   "licensing": {
-    "eyebrow": "明快な買い切りライセンス",
-    "title": "一度の購入で、最大10台の端末に",
-    "body": "SuperRay の価格はクライアントツールに対する買い切りの技術利用料です。月額課金や回線販売、アカウント作成は一切ありません。",
-    "bullets": [
-      "同一 Apple ID の iPhone・iPad・Mac で最大10台のハードウェアまで有効化",
-      "Apple StoreKit 2 によるバックグラウンド定期サイレント認証で操作を妨げません",
-      "新バージョン通知は「今すぐ更新」「このバージョンをスキップ」「今後表示しない」から選択可能",
-      "安定性検証済みの内蔵プロトコルモジュール＋いつでも更新可能なオフライン GeoIP データベース"
-    ]
+    "title": "1回の買い切りで、最大10台まで。",
+    "body": "公式 Apple App Store での買い切り提供。継続課金、アカウント作成、サーバー回線の売り込みは一切ありません。"
   },
   "specs": {
     "heading": "技術仕様・公式情報",
     "appNameLabel": "アプリ名",
-    "versionLabel": "最新バージョン",
-    "platformsLabel": "対応プラットフォーム",
-    "languagesLabel": "対応言語",
-    "languagesValue": "8言語（OS言語自動一致・既定は英語）",
+    "versionLabel": "バージョン",
+    "platformsLabel": "対応端末",
+    "languagesLabel": "表示言語",
+    "languagesValue": "8言語（OS自動一致・既定は英語）",
     "techProviderLabel": "技術提供元",
-    "supportLabel": "サポート窓口",
+    "supportLabel": "サポート連絡先",
+    "subFormatsLabel": "対応サブスク形式",
     "routingFormatsLabel": "対応ルール形式",
-    "dataPolicyLabel": "データ・プライバシー方針",
-    "dataPolicyValue": "100% ローカル動作 · ログ保存ゼロ · データ取引ゼロ",
-    "subFormatsLabel": "対応サブスク・設定形式"
+    "dataPolicyLabel": "プライバシー設計",
+    "dataPolicyValue": "100% ローカル実行 · アカウント不要 · ログ保存ゼロ"
   },
   "oss": {
-    "outerCaption": "下位プロトコル互換実装において一部オープンソースコンポーネントを使用しています。",
+    "outerCaption": "検証済みの寛容なオープンソースプロトコルコンポーネントを統合しています。",
     "buttonLabel": "オープンソース表記",
-    "modalTitle": "オープンソースコンポーネントに関する謝辞",
-    "modalIntro": "SuperRay はクライアントUI、マルチデバイス体験、およびシステム NetworkExtension 層を独自開発しつつ、下位プロトコル互換実装において以下の優れたオープンソースプロジェクトを使用し、感謝を表します：",
-    "modalFooter": "各コンポーネントは SuperRay 本体リリースごとに統合テスト・安定性検証を経たローカルモジュールとして同梱されています。",
+    "modalTitle": "オープンソースコンポーネントとライセンス",
+    "modalIntro": "SuperRay はマルチプラットフォームUI、Apple NetworkExtension 連携、および独自実装のプロトコルエンジンに加え、以下のオープンソースプロジェクトに感謝を表します：",
     "items": {
-      "xray": "VLESS、VMess、Trojan、Shadowsocks、Hysteria2、MASQUE、WireGuard 等の接続およびルーティング処理。",
-      "quicgo": "独自開発の TUIC v5 ネイティブ拡張エンジン向けに RFC 9000 QUIC 1.3、0-RTT ハンドシェイクおよび BBR 輻輳制御トランスポートを提供。",
-      "utls": "独自開発の AnyTLS、ShadowTLS v3、SSH トンネルおよび OpenVPN ネイティブエンジン向けに TLS フィンガープリント擬態と AEAD 暗号プリミティブを提供。",
-      "tor": "3ホップ・オニオンルーティング匿名回線および .onion 接続サポート。",
-      "geodata": "世界各国の IP アドレス範囲 (GeoIP) およびドメイン分類 (GeoSite) オフライン判定データ。"
+      "xray": "VLESS、VMess、Trojan、Shadowsocks、Hysteria2、MASQUE、WireGuard の通信およびルーティング処理。",
+      "quicgo": "独自 TUIC v5 エンジン向けの RFC 9000 QUIC 1.3、0-RTT ハンドシェイク、BBR 輻輳制御トランスポート。",
+      "utls": "AnyTLS、ShadowTLS v3、SSH、OpenVPN エンジン向けの TLS ClientHello 擬態および暗号プリミティブ。",
+      "tor": "3ホップ・オニオン回線構築および .onion 接続機能。",
+      "geodata": "オフライン国別IP範囲 (GeoIP) およびドメイン分類 (GeoSite) ルーティングデータ。"
     }
   },
   "faq": {
-    "eyebrow": "よくある質問 (FAQ)",
-    "title": "導入前の疑問に明確にお答えします",
-    "subtitle": "SuperRay のツールとしての位置付け、対応プロトコル、macOS アプリ別VPN、プライバシー保護について。",
+    "title": "よくある質問",
     "items": [
       {
-        "q": "SuperRay は VPN サーバーやノードを提供していますか？",
-        "a": "いいえ、一切提供していません。SuperRay はネットワーク接続およびプロトコル分流を管理する純粋なクライアントツールです。サーバーや通信回線の販売・中継は行っておらず、ご自身で構築または取得された接続先を設定してご利用いただきます。"
+        "q": "SuperRay は VPN サーバーや通信プランを提供していますか？",
+        "a": "いいえ。SuperRay は純粋なクライアントソフトウェアツールであり、サーバーやプロキシ回線の運用・販売・レンタルは一切行いません。自前構築サーバー、社内ゲートウェイ、または外部の互換サブスクリプションをご用意ください。"
       },
       {
-        "q": "通信履歴や個人データが収集・保存されることはありますか？",
-        "a": "一切ありません。SuperRay は買い切り後すべてお使いの端末内でローカル動作し、アカウント登録も不要です。通信データや設定情報の収集・保存・解析・売買は決していたしません。iCloud 同期を有効にした場合も端末内で AES-256-GCM 暗号化された上で個人の iCloud に保存されます。"
+        "q": "サブスクリプションURLを貼り付けるだけで自動設定できますか？",
+        "a": "はい。URI/Base64、Clash / Mihomo YAML、sing-box JSON、OpenVPN (.ovpn)、WireGuard (.conf)、.superray などのURLや設定ファイルを貼り付けるだけで、ノード一覧、プロファイル名、通信量枠・有効期限、定期更新までローカルで自動構成されます。"
       },
       {
-        "q": "macOS の「指定アプリ別グローバルVPN」とは何ですか？",
-        "a": "Mac 上で選択した特定のアプリケーション（開発ツールや特定のブラウザ等、その子プロセスを含む）の通信のみをトンネル経由にし、他のすべてのアプリは通常回線のままダイレクト通信させる機能です。"
+        "q": "macOS の「指定アプリ別グローバルVPN」とはどのような機能ですか？",
+        "a": "Mac 上で選択したアプリ（子プロセスを含む）の通信だけをトンネル経由にし、それ以外のすべてのアプリは通常のローカル回線でダイレクト通信させる機能です。"
       },
       {
-        "q": "Clash や Xray のルーティングルールをインポートできますか？",
-        "a": "はい。複数国IPスプリットルーティングに加え、Xray Routing JSON、Clash YAML（rules / rule-providers）、Surge .list / .conf、および superray://routing クイックリンクのインポートに標準対応しています。"
+        "q": "どのルーティングルール形式をインポートできますか？",
+        "a": "視覚的な国別IP分流に加え、Xray Routing JSON、Clash YAML（rules / rule-providers）、Surge .list / .conf、superray://routing リンクに対応し、オフライン GeoIP / GeoSite DB もワンクリックで更新できます。"
       },
       {
-        "q": "サブスクリプションURLを入力するだけで自動的に設定されますか？",
-        "a": "はい。Base64 混合リンク、Clash / Mihomo YAML、sing-box JSON、OpenVPN (.ovpn)、WireGuard (.conf)、.superray などあらゆる形式のサブスクURLや設定ファイルを貼り付けるだけで、対応ノードの抽出、プロファイル名（Profile-Title）、データ残量・有効期限（Subscription-Userinfo）、定期自動更新まで端末内で自動構成されます。"
+        "q": "閲覧履歴やサーバー認証情報が外部に送信・保存されますか？",
+        "a": "一切ありません。アプリはアカウント不要で100%端末内で動作し、通信履歴・DNSクエリ・認証情報が Dcom Group Limited に送信されることはありません。任意の iCloud 同期は端末内で AES-256-GCM 暗号化され個人の Apple iCloud に保存されます。"
       },
       {
-        "q": "速度テスト（レイテンシ計測）はどのような方式ですか？",
-        "a": "実際のプロトコル経路を通じた Google generate_204 URL テストを優先し、非対応環境では TCP ハンドシェイク計測へ自動フォールバックするため、実体感に即した正確なミリ秒を表示します。"
-      },
-      {
-        "q": "1回の購入で何台の Apple デバイスに使えますか？",
-        "a": "App Store での1回の購入により、同じ Apple ID で最大10台の個人デバイス（iPhone、iPhone Duo、iPad、Mac）でご利用いただけます。"
-      },
-      {
-        "q": "接続エラー時は原因が分かりますか？",
-        "a": "はい。サーバー到達不可、ポート閉鎖、TLS ハンドシェイク失敗、UUID 等の認証不一致など、具体的な失敗箇所を分かりやすく診断・表示します。"
-      },
-      {
-        "q": "サポートへの問い合わせ先は？",
-        "a": "不具合報告やご質問は、技術提供元 Dcom Group Limited のサポートメール service@superray.net までお気軽にご連絡ください。"
+        "q": "1回の購入で何台まで使えますか？機種変更時の復元方法は？",
+        "a": "1回の App Store 購入により、同一 Apple ID の個人デバイス（iPhone・iPad・Mac）最大10台まで同時に利用できます。端末変更時はアプリ内の「購入を復元」を押すだけです。お問い合わせは service@superray.net までご連絡ください。"
       }
     ]
   },
-  "compliance": {
-    "title": "クライアントツールの位置付けとプライバシーに関するご案内",
-    "body": "本ソフトウェアはネットワーク接続およびプロトコル分流管理機能のみを提供するクライアントツールであり、ノード、回線、データ中継サービスは一切提供いたしません。接続先サーバーおよび通信経路はユーザーご自身で設定・調達されるものであり、外部回線やIPの可用性保証（SLA）は行いません。アプリ代金はツール技術利用料であり、ソフトはローカルで動作し、ユーザーデータの収集・保存・売買・取引は一切行いません。法令を遵守してご利用ください。"
-  },
   "footer": {
-    "tagline": "iPhone・iPad・Mac のためのネイティブプロトコル接続＆高精度スプリットルーティングツール。",
-    "colProduct": "製品機能",
-    "colCompliance": "規約・プライバシー",
-    "colContact": "サポート・公式情報",
-    "licensingLink": "ライセンスと仕様",
-    "privacyLink": "プライバシーポリシーと利用規約",
-    "shortNotice": "100%ローカル動作のプロトコル接続・分流クライアントツール。サーバー提供や通信中継は一切行わず、ログも保存しません。"
+    "colContact": "お問い合わせ",
+    "shortNotice": "純ローカル動作の接続・分流クライアントツール — 独自ノードを使用、通信中継なし、ログ保存ゼロ。"
   },
   "privacy": {
     "title": "プライバシーポリシーおよび利用規約",
-    "metaDescription": "SuperRay 公式プライバシーポリシーおよびクライアントツール利用規約（技術提供元：Dcom Group Limited）。100% ローカル動作、ノード提供なし、ゼロログ。",
+    "metaDescription": "SuperRay 公式プライバシーポリシーおよび利用規約（技術提供元：Dcom Group Limited）。100%端末内動作・アカウント不要・ゼロログ。",
     "updatedLabel": "発効日：2026年12月",
     "sections": [
       {
-        "h": "1. ソフトウェアの位置付け（純粋なローカルクライアントツール）",
-        "p": "技術提供元 Dcom Group Limited が開発する SuperRay は、iOS・iPadOS・macOS 向けのプロトコル可視化およびルーティング管理クライアントツールです。VPNサーバーやノードの提供・中継サービスは一切行わず、外部回線に対するSLA保証もいたしません。"
+        "h": "1. 純粋なクライアントツールとしての位置付け",
+        "p": "技術提供元 Dcom Group Limited が開発する SuperRay は、iOS・iPadOS・macOS 向けのローカル通信接続および分流管理ツールです。VPNサーバーや通信中継は一切提供せず、ユーザー設定の外部接続先に対するSLA保証も行いません。"
       },
       {
-        "h": "2. ゼロデータ収集とローカル実行",
-        "p": "SuperRay はお使いの端末上でローカル実行されます。閲覧履歴、DNSクエリ、接続先IP、通信内容、インポートした認証情報を当社が収集・保存・解析・売買することは一切ありません。"
+        "h": "2. データ収集ゼロ",
+        "p": "SuperRay はアカウント登録不要でお使いの端末内で実行されます。閲覧履歴、DNSクエリ、接続先IP、通信ペイロード、認証情報を収集・保存・売買することは一切ありません。"
       },
       {
-        "h": "3. iCloud E2EE 同期および現在地IP推薦",
-        "p": "任意の iCloud 同期は端末上で AES-256-GCM により暗号化され、ユーザー個人の iCloud コンテナにのみ保存されます。現在地IPの国自動推薦や GeoIP 更新時は公開エンドポイントへ直接アクセスし、個人識別テレメトリは送信されません。"
+        "h": "3. 任意の暗号化 iCloud 同期と GeoIP 更新",
+        "p": "iCloud 同期を有効にした場合、設定は端末内で AES-256-GCM 暗号化されて個人の Apple iCloud に保存され、当社は復号できません。現在地IP推薦や GeoIP 更新は公開エンドポイントへ直接アクセスし、個人テレメトリは送信しません。"
       },
       {
-        "h": "4. App Store ライセンス認証",
-        "p": "StoreKit 2 の暗号署名トランザクションと不可逆な匿名ハードウェアハッシュのみを用いて、1購入あたり最大10台のデバイス認証を静かに検証します。"
+        "h": "4. App Store ライセンス確認",
+        "p": "Apple StoreKit 2 の暗号署名トランザクションと不可逆な匿名ハードウェアダイジェストにより、買い切りライセンス（最大10台）を確認します。"
       },
       {
-        "h": "5. 法令遵守とユーザーの責任",
-        "p": "App Store でのお支払いはツール技術料金です。各国の適用法令を遵守してご自身の責任において設定・ご利用ください。"
+        "h": "5. 法令遵守と利用責任",
+        "p": "App Store でのお支払いはソフトウェアツールの技術対価です。利用者は適用される法令を遵守し、自己責任のもとで接続先を設定・利用するものとします。"
       }
     ]
   },
   "dl": {
     "title": "ダウンロードとライセンス",
-    "subtitle": "公式 Apple App Store から配信。1回の買い切り購入で同じ Apple ID の iPhone・iPad・Mac（最大10台）で利用でき、月額課金やアカウント登録は不要です。",
-    "storeBtn": "App Store で入手",
+    "subtitle": "公式 Apple App Store から入手。1回の購入で同じ Apple ID の iPhone・iPad・Mac（最大10台）で利用でき、サブスク課金もアカウント登録も不要です。",
+    "storeBtn": "App Store で見る",
     "platforms": [
       {
         "icon": "iphone",
-        "name": "iPhone & iPhone Duo",
-        "req": "iOS 17.0+ · iOS 27 最適化",
-        "desc": "全19プロトコル、複数国IP分流、コントロールセンターからの即時切替、カメラQR取込、Wi-Fi / モバイル通信連動に対応。"
+        "name": "iPhone",
+        "req": "iOS 17.0+",
+        "desc": "全19プロトコル、サブスク一括設定、国別IP分流、コントロールセンター切替、カメラQR読取、Wi-Fi / モバイル自動接続に対応。"
       },
       {
         "icon": "ipad",
         "name": "iPad",
-        "req": "iPadOS 17.0+ · iPadOS 27 最適化",
-        "desc": "縦横アダプティブ2カラム設計、ステージマネージャ＆Split View 対応。大規模ルールセットや負荷分散ノードの管理に最適。"
+        "req": "iPadOS 17.0+",
+        "desc": "縦横2カラム最適化UI、ステージマネージャ＆Split View マルチタスク、複数ノード負荷分散と外部ルール管理に対応。"
       },
       {
         "icon": "mac",
         "name": "Mac",
-        "req": "macOS 14.0+ · Apple Silicon ネイティブ",
-        "desc": "指定アプリ別グローバルVPN、メニューバー速度＆通信量モニター、パケット解析、ルート検証、DNS診断、画面QRスキャンを搭載。"
+        "req": "macOS 14.0+ · Apple Silicon",
+        "desc": "指定アプリ別グローバルVPN、メニューバー速度＆通信量ボード、HTTP/TLS解析、ルート検証、DNS診断、画面QR認識を搭載。"
       }
     ],
     "rules": [
       {
-        "title": "1回買い切り・サブスク課金なし",
-        "desc": "App Store での支払いはクライアントツールの技術利用料のみ。月額・年額の自動更新や回線販売のアップセルは一切ありません。"
+        "title": "1回買い切り・継続課金なし",
+        "desc": "App Store での一度きりのツール購入のみ。月額・年額の自動課金や機能ロック、回線販売の誘導は一切ありません。"
       },
       {
-        "title": "1つの Apple ID で最大10台まで認証",
-        "desc": "ご購入の Apple ID でサインインした個人の iPhone、iPhone Duo、iPad、Mac を合計10台まで同時に有効化できます。"
+        "title": "同一 Apple ID で最大10台まで",
+        "desc": "購入された Apple ID でサインインした個人の iPhone・iPad・Mac を最大10台まで同時に有効化できます。"
       },
       {
-        "title": "StoreKit 2 バックグラウンド静音認証",
-        "desc": "Apple StoreKit 2 の暗号化トランザクションによりバックグラウンドで静かに正規ライセンスを確認し、日常作業を妨げません。"
+        "title": "アカウント不要・ワンクリック復元",
+        "desc": "Apple StoreKit 2 により自動有効化。新しい端末へ移行する際も「購入を復元」を押すだけで完了します。"
       },
       {
-        "title": "簡単な購入復元＆柔軟な更新通知",
-        "desc": "機種変更時は「購入を復元」で即座に移行可能。アプリの更新通知は「今すぐ更新」「このバージョンをスキップ」「今後通知しない」から選べ、GeoIP は単独更新できます。"
+        "title": "オフライン動作＆GeoIP 単独更新",
+        "desc": "日常の通信処理はすべてローカルで完結。オフライン GeoIP / GeoSite DB のワンクリック更新や更新通知のスキップにも対応。"
       }
     ],
-    "stepsHeading": "3ステップですぐに開始",
+    "stepsHeading": "3ステップで開始",
     "steps": [
       {
         "title": "App Store からインストール",
-        "desc": "お使いの iPhone、iPad、または Mac に SuperRay をダウンロードします。"
+        "desc": "お使いの Apple ID で iPhone、iPad、または Mac に SuperRay をダウンロードします。"
       },
       {
-        "title": "Apple ID で自動ライセンス有効化",
-        "desc": "StoreKit 2 が自動的に正規シートを認証。必要に応じて AES-256-GCM 暗号化 iCloud 同期をオンにできます。"
+        "title": "サブスク取込またはノード作成",
+        "desc": "サブスクURL（Base64、Clash YAML、sing-box JSON、.ovpn、.conf）の貼付、QR読取、または手動入力で接続先を追加します。"
       },
       {
-        "title": "サブスクまたは独自ノードを追加して接続",
-        "desc": "サブスクリプションURL（Base64、Clash YAML、sing-box JSON、.ovpn、.conf）の貼付、QRスキャン、または手動入力で接続先を設定し、IP分流地域を選んで接続します。"
+        "title": "分流モードを選んで接続",
+        "desc": "国別IP分流（または Mac のアプリ別VPN）を選択し、接続ボタンでローカルトンネルを開始します。"
       }
     ]
   }
