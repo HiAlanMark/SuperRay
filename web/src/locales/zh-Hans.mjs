@@ -209,7 +209,7 @@ export default {
   },
   "bento": {
     "eyebrow": "工程级深度与原生美学",
-    "title": "桌面级的专业掌控，直觉化的 Apple 简约交互",
+    "title": "桌面级专业掌控，Apple 原生直觉交互",
     "subtitle": "全面贯彻 iOS 27 与 macOS 27 液态玻璃设计规范，既让新手通过参数提示轻松上手，也为专业开发者提供精细到进程与报文级的操控面板。",
     "cards": [
       {

@@ -10,7 +10,7 @@ import {
 } from './shared.mjs';
 
 /* ==========================================================================
-   PAGE 1: / — OVERVIEW (Clean, Minimalist Tool Homepage + Real Native Hardware Captures)
+   PAGE 1: / — MASTER EDITORIAL HOMEPAGE (Uncropped Studio Stage + 12-Col Bento)
    ========================================================================== */
 export function renderHomePage(localeMeta, t) {
   const archHref = localeUrlPath(localeMeta.slug, 'architecture');
@@ -20,10 +20,17 @@ export function renderHomePage(localeMeta, t) {
   const downloadHref = localeUrlPath(localeMeta.slug, 'download');
 
   const mainHtml = `
-    <section class="home-hero">
+    <section class="home-hero studio-grid-stage">
       <div class="wrap">
         <div class="home-hero-layout">
           <div>
+            <div class="version-capsule">
+              <span class="version-dot" aria-hidden="true"></span>
+              <span>SuperRay v${APP_VERSION}</span>
+              <span style="opacity:0.4;">·</span>
+              <span class="mono" style="font-size:11.3px;">${escapeHtml(t.hero.platformsPill)}</span>
+            </div>
+
             <h1 class="display-h1"><span class="h1-break">${escapeHtml(t.hero.titleLead)}</span><span class="h1-break">${escapeHtml(t.hero.titleHighlight)}</span></h1>
 
             <p class="lead-prose">${escapeHtml(t.hero.lead)}</p>
@@ -39,19 +46,24 @@ export function renderHomePage(localeMeta, t) {
               </a>
             </div>
 
-            <div class="hero-tool-note">
-              <strong>${escapeHtml(t.hero.toolNoticeTitle)}</strong>${escapeHtml(t.hero.toolNoticeBody)}
+            <div class="hero-trust-pills">
+              <span class="trust-chip"><span class="trust-chip-dot"></span>${escapeHtml(t.hero.trust1)}</span>
+              <span class="trust-chip"><span class="trust-chip-dot"></span>${escapeHtml(t.hero.trust2)}</span>
+              <span class="trust-chip"><span class="trust-chip-dot"></span>${escapeHtml(t.hero.trust3)}</span>
+            </div>
+
+            <div class="hero-tool-callout">
+              <span class="hero-tool-callout-icon" aria-hidden="true">${SF_ICONS.shield}</span>
+              <div><strong>${escapeHtml(t.hero.toolNoticeTitle)}</strong>${escapeHtml(t.hero.toolNoticeBody)}</div>
             </div>
           </div>
 
-          <!-- Real Native Retina Screenshots (iPad Pro 11" + Overlapping iPhone 18 Pro Titanium Bezel) -->
+          <!-- Uncropped Full-Height iPad Pro 11" Connected Aurora + Overlapping Titanium iPhone 18 Pro -->
           <div class="keynote-hardware-stage" data-shot-switcher>
             <div class="keynote-duo-composition">
               <div class="keynote-ipad-back bezel-ipad">
-                <div class="ipad-viewport-crop">
-                  <img class="shot-light" src="/assets/screenshots/ipad-connect-light.png" alt="SuperRay iPadOS 27" width="1200" height="1600">
-                  <img class="shot-dark" src="/assets/screenshots/ipad-connect-dark.png" alt="SuperRay iPadOS 27 Dark" width="1200" height="1600">
-                </div>
+                <img class="shot-light" src="/assets/screenshots/ipad-connect-light.png" alt="SuperRay iPadOS 27 Connected" width="1103" height="1600">
+                <img class="shot-dark" src="/assets/screenshots/ipad-connect-dark.png" alt="SuperRay iPadOS 27 Dark Connected" width="1103" height="1600">
               </div>
 
               <div class="keynote-iphone-front bezel-iphone">
@@ -76,79 +88,187 @@ export function renderHomePage(localeMeta, t) {
               </div>
             </div>
 
-            <div class="real-screen-switcher">
-              <div class="sr-segmented">
-                <button class="sr-seg-btn is-active" type="button" data-shot-target="connect">${escapeHtml(t.stage.tabConnect)}</button>
-                <button class="sr-seg-btn" type="button" data-shot-target="nodes">${escapeHtml(t.stage.tabNodes)}</button>
-                <button class="sr-seg-btn" type="button" data-shot-target="routing">${escapeHtml(t.stage.tabRouting)}</button>
-                <button class="sr-seg-btn" type="button" data-shot-target="create">VLESS / 19+</button>
-              </div>
-              <span class="mono" style="font-size:11.5px;color:var(--ink-3);">iPhone · iPad · Mac</span>
+            <div class="floating-stage-dock lg-pill" role="tablist" aria-label="Screen preview">
+              <button class="stage-dock-btn is-active" type="button" data-shot-target="connect">${escapeHtml(t.stage.tabConnect)}</button>
+              <button class="stage-dock-btn" type="button" data-shot-target="nodes">${escapeHtml(t.stage.tabNodes)}</button>
+              <button class="stage-dock-btn" type="button" data-shot-target="routing">${escapeHtml(t.stage.tabRouting)}</button>
+              <button class="stage-dock-btn" type="button" data-shot-target="create">VLESS / 19+</button>
             </div>
           </div>
         </div>
       </div>
     </section>
 
-    <!-- ==================== SECTION 1: SMART IP SPLIT-ROUTING ==================== -->
+    <!-- ==================== ASYMMETRIC 12-COLUMN MASTER BENTO SHOWCASE ==================== -->
     <section class="editorial-band alt">
       <div class="wrap">
-        <div class="split-chapter">
-          <div data-reveal>
-            <h2 class="display-h2">${escapeHtml(t.bento.cards[1].title)}</h2>
-            <p class="lead-prose" style="margin-bottom:22px;">${escapeHtml(t.bento.cards[1].body)}</p>
+        <div class="section-header-bar" data-reveal>
+          <div style="max-width:740px;">
+            <h2 class="display-h2">${escapeHtml(t.bento.title)}</h2>
+            <p class="lead-prose">${escapeHtml(t.bento.subtitle)}</p>
+          </div>
+        </div>
 
-            <div class="bezel-board" style="margin-bottom:16px;">
-              <img class="shot-light" src="/assets/screenshots/wide-routing-light.png" alt="SuperRay Split-Routing" width="1500" height="1290" loading="lazy">
-              <img class="shot-dark" src="/assets/screenshots/wide-routing-dark.png" alt="SuperRay Split-Routing Dark" width="1500" height="1290" loading="lazy">
+        <div class="master-bento-grid">
+          <!-- Card A (7 cols): Smart Multi-Country IP Split-Routing -->
+          <article class="bento-card bento-span-7 spotlight-card" data-reveal>
+            <div>
+              <div class="bento-card-top">
+                <span class="sr-icon-well tinted">${SF_ICONS.routingTab}</span>
+                <a class="chapter-link" href="${routingHref}">
+                  <span>${escapeHtml(t.pages.navRouting)}</span>
+                  <span aria-hidden="true">→</span>
+                </a>
+              </div>
+              <h3 style="margin-top:14px;">${escapeHtml(t.bento.cards[1].title)}</h3>
+              <p>${escapeHtml(t.bento.cards[1].body)}</p>
             </div>
 
-            <a class="chapter-link" href="${routingHref}">
-              <span>${escapeHtml(t.pages.exploreRoutingCta)}</span>
-              <span aria-hidden="true">→</span>
-            </a>
-          </div>
-
-          <div style="max-width:330px;margin:0 auto;" data-reveal style="--reveal-delay:90ms;">
-            <div class="bezel-iphone">
-              <img class="shot-light" src="/assets/screenshots/iphone-routing-light.png" alt="SuperRay Split-Routing iOS" width="540" height="1172" loading="lazy">
-              <img class="shot-dark" src="/assets/screenshots/iphone-routing-dark.png" alt="SuperRay Split-Routing iOS Dark" width="540" height="1172" loading="lazy">
+            <div class="bento-visual-well crop-shot">
+              <div class="bezel-board">
+                <img class="shot-light" src="/assets/screenshots/wide-routing-light.png" alt="SuperRay Split-Routing" width="1500" height="1290" loading="lazy">
+                <img class="shot-dark" src="/assets/screenshots/wide-routing-dark.png" alt="SuperRay Split-Routing Dark" width="1500" height="1290" loading="lazy">
+              </div>
             </div>
-          </div>
+          </article>
+
+          <!-- Card B (5 cols): 19 Protocols & One-Step Universal Subscriptions -->
+          <article class="bento-card bento-span-5 spotlight-card" data-reveal style="--reveal-delay:60ms;">
+            <div>
+              <div class="bento-card-top">
+                <span class="sr-icon-well tinted">${SF_ICONS.server}</span>
+                <a class="chapter-link" href="${archHref}">
+                  <span>${escapeHtml(t.nav.architecture)}</span>
+                  <span aria-hidden="true">→</span>
+                </a>
+              </div>
+              <h3 style="margin-top:14px;">${escapeHtml(t.protocols.title)}</h3>
+              <p>${escapeHtml(t.protocols.subtitle)}</p>
+            </div>
+
+            <div class="bento-visual-well">
+              <div class="mini-sub-pipeline">
+                <div class="mini-sub-formats">
+                  <span class="mini-format-pill">Clash / Mihomo YAML</span>
+                  <span class="mini-format-pill">sing-box JSON</span>
+                  <span class="mini-format-pill">URI / Base64</span>
+                  <span class="mini-format-pill">.ovpn · .conf</span>
+                </div>
+                <div class="mini-sub-sync-bar">
+                  <span>Profile-Title + Quota Sync</span>
+                  <span>Auto ✓</span>
+                </div>
+                <div class="mini-proto-matrix">
+                  <span class="mini-proto-tag">VLESS REALITY</span>
+                  <span class="mini-proto-tag">Hysteria2</span>
+                  <span class="mini-proto-tag">TUIC v5</span>
+                  <span class="mini-proto-tag">MASQUE</span>
+                  <span class="mini-proto-tag">WireGuard</span>
+                  <span class="mini-proto-tag">AnyTLS</span>
+                  <span class="mini-proto-tag">ShadowTLS v3</span>
+                  <span class="mini-proto-tag">IKEv2 / IPsec</span>
+                  <span class="mini-proto-tag">Tor .onion</span>
+                </div>
+              </div>
+            </div>
+          </article>
+
+          <!-- Card C (5 cols): 4-Mode Load Balancer & Network Scene Automation -->
+          <article class="bento-card bento-span-5 spotlight-card" data-reveal>
+            <div>
+              <div class="bento-card-top">
+                <span class="sr-icon-well tinted">${SF_ICONS.globe}</span>
+                <a class="chapter-link" href="${routingHref}">
+                  <span>${escapeHtml(t.stage.toolBalancer)}</span>
+                  <span aria-hidden="true">→</span>
+                </a>
+              </div>
+              <h3 style="margin-top:14px;">${escapeHtml(t.bento.cards[2].title)}</h3>
+              <p>${escapeHtml(t.bento.cards[3].body)}</p>
+            </div>
+
+            <div class="bento-visual-well">
+              <div class="mini-balancer-stack">
+                <div class="mini-lb-header">
+                  <span>Asia Least-Ping Pool</span>
+                  <span>HTTP 204 · Active</span>
+                </div>
+                <div class="mini-lb-node">
+                  <span>Tokyo Edge · VLESS</span>
+                  <span class="mini-lb-ping">36 ms</span>
+                </div>
+                <div class="mini-lb-node">
+                  <span>Singapore · Hysteria2</span>
+                  <span class="mini-lb-ping">41 ms</span>
+                </div>
+                <div class="mini-lb-node">
+                  <span>Wi-Fi SSID / Cellular / Control Center</span>
+                  <span class="mono" style="font-size:11px;color:var(--accent);">Auto ✦</span>
+                </div>
+              </div>
+            </div>
+          </article>
+
+          <!-- Card D (7 cols): macOS Per-App Global VPN & Desktop Suite -->
+          <article class="bento-card bento-span-7 spotlight-card" data-reveal style="--reveal-delay:60ms;">
+            <div>
+              <div class="bento-card-top">
+                <span class="sr-icon-well tinted">${SF_ICONS.mac}</span>
+                <a class="chapter-link" href="${macosHref}">
+                  <span>${escapeHtml(t.nav.macosPro)}</span>
+                  <span aria-hidden="true">→</span>
+                </a>
+              </div>
+              <h3 style="margin-top:14px;">${escapeHtml(t.bento.cards[0].title)}</h3>
+              <p>${escapeHtml(t.bento.cards[0].body)}</p>
+            </div>
+
+            <div class="mini-mac-console">
+              <div class="mini-mac-top">
+                <span class="window-dots" aria-hidden="true"><span></span><span></span><span></span></span>
+                <span>Per-App Process Socket Router</span>
+                <span style="color:#4ce072;">0.0% Idle CPU</span>
+              </div>
+              <div class="mini-mac-rows">
+                <div class="mini-mac-row">
+                  <span>Terminal.app · git / ssh</span>
+                  <span>utun3 → VLESS Tunnel</span>
+                </div>
+                <div class="mini-mac-row">
+                  <span>Cursor.app · node helpers</span>
+                  <span>utun3 → VLESS Tunnel</span>
+                </div>
+                <div class="mini-mac-row is-direct">
+                  <span>Safari.app &amp; Apple Music</span>
+                  <span>en0 → Native Direct</span>
+                </div>
+              </div>
+            </div>
+          </article>
         </div>
       </div>
     </section>
 
-    <!-- ==================== SECTION 2: 19 PROTOCOLS & LOAD BALANCING ==================== -->
+    <!-- ==================== NATIVE APPLE HARDWARE CRAFT & ICON SYSTEM ==================== -->
     <section class="editorial-band">
       <div class="wrap">
         <div class="split-chapter reverse">
-          <div class="staggered-phones" data-reveal>
-            <div class="bezel-iphone">
-              <img class="shot-light" src="/assets/screenshots/iphone-nodes-light.png" alt="SuperRay Nodes" width="540" height="1172" loading="lazy">
-              <img class="shot-dark" src="/assets/screenshots/iphone-nodes-dark.png" alt="SuperRay Nodes Dark" width="540" height="1172" loading="lazy">
-            </div>
-            <div class="bezel-iphone">
-              <img class="shot-light" src="/assets/screenshots/iphone-create-light.png" alt="SuperRay Manual Protocol Form" width="540" height="1172" loading="lazy">
-              <img class="shot-dark" src="/assets/screenshots/iphone-create-dark.png" alt="SuperRay Manual Protocol Form Dark" width="540" height="1172" loading="lazy">
+          <div class="hardware-pedestal-stage" data-reveal>
+            <div class="staggered-phones">
+              <div class="bezel-iphone">
+                <img class="shot-light" src="/assets/screenshots/iphone-nodes-light.png" alt="SuperRay Nodes & Balancers" width="540" height="1172" loading="lazy">
+                <img class="shot-dark" src="/assets/screenshots/iphone-nodes-dark.png" alt="SuperRay Nodes & Balancers Dark" width="540" height="1172" loading="lazy">
+              </div>
+              <div class="bezel-iphone">
+                <img class="shot-light" src="/assets/screenshots/iphone-create-light.png" alt="SuperRay Guided Protocol Form" width="540" height="1172" loading="lazy">
+                <img class="shot-dark" src="/assets/screenshots/iphone-create-dark.png" alt="SuperRay Guided Protocol Form Dark" width="540" height="1172" loading="lazy">
+              </div>
             </div>
           </div>
 
-          <div data-reveal style="--reveal-delay:90ms;">
-            <h2 class="display-h2">${escapeHtml(t.protocols.title)}</h2>
-            <p class="lead-prose" style="margin-bottom:16px;">${escapeHtml(t.bento.cards[2].body)}</p>
-            <p class="lead-prose" style="font-size:15px;">${escapeHtml(t.protocols.subtitle)}</p>
-
-            <div style="display:flex;flex-wrap:wrap;gap:20px;margin-top:8px;">
-              <a class="chapter-link" href="${archHref}">
-                <span>${escapeHtml(t.nav.architecture)}</span>
-                <span aria-hidden="true">→</span>
-              </a>
-              <a class="chapter-link" href="${macosHref}">
-                <span>${escapeHtml(t.pages.exploreMacCta)}</span>
-                <span aria-hidden="true">→</span>
-              </a>
-            </div>
+          <div data-reveal style="--reveal-delay:80ms;">
+            <h2 class="display-h2">${escapeHtml(t.bento.cards[5].title)}</h2>
+            <p class="lead-prose">${escapeHtml(t.bento.cards[5].body)}</p>
 
             <div class="metric-inline-row">
               <div class="metric-cell">
@@ -164,19 +284,13 @@ export function renderHomePage(localeMeta, t) {
                 <span>${escapeHtml(t.pages.zeroLogsStatLabel)}</span>
               </div>
             </div>
-          </div>
-        </div>
-      </div>
-    </section>
 
-    <!-- ==================== SECTION 3: ALL-APPLE DESIGN & TRANSPARENCY PORTALS ==================== -->
-    <section class="editorial-band alt" style="padding:60px 0;">
-      <div class="wrap">
-        <div class="split-chapter">
-          <div data-reveal>
-            <h2 class="display-h2">${escapeHtml(t.bento.cards[5].title)}</h2>
-            <p class="lead-prose">${escapeHtml(t.bento.cards[5].body)}</p>
-            <div style="display:flex;flex-wrap:wrap;gap:20px;">
+            <div class="bezel-board" style="margin-bottom:18px;">
+              <img class="shot-light" src="/assets/screenshots/brand-overview-board.png" alt="SuperRay App Icons" width="1600" height="900" loading="lazy">
+              <img class="shot-dark" src="/assets/screenshots/brand-overview-board-dark.png" alt="SuperRay App Icons Dark" width="1600" height="900" loading="lazy">
+            </div>
+
+            <div style="display:flex;flex-wrap:wrap;gap:22px;">
               <a class="chapter-link" href="${downloadHref}">
                 <span>${escapeHtml(t.pages.navDownload)}</span>
                 <span aria-hidden="true">→</span>
@@ -187,39 +301,39 @@ export function renderHomePage(localeMeta, t) {
               </a>
             </div>
           </div>
-          <div class="bezel-board" data-reveal style="--reveal-delay:90ms;">
-            <img class="shot-light" src="/assets/screenshots/brand-overview-board.png" alt="SuperRay App Icons" width="1600" height="900" loading="lazy">
-            <img class="shot-dark" src="/assets/screenshots/brand-overview-board-dark.png" alt="SuperRay App Icons Dark" width="1600" height="900" loading="lazy">
-          </div>
         </div>
       </div>
     </section>
 
-    <section aria-label="Quick links">
+    <!-- ==================== ELEVATED 3-CARD DESTINATION PORTALS ==================== -->
+    <section class="editorial-band alt" style="padding:54px 0;">
       <div class="wrap">
-        <div class="portal-triptych">
-          <a class="portal-cell" href="${macosHref}" data-reveal>
+        <div class="portal-cards-grid">
+          <a class="portal-bento-card spotlight-card" href="${macosHref}" data-reveal>
             <div>
+              <span class="sr-icon-well tinted">${SF_ICONS.cubeTab}</span>
               <h3>${escapeHtml(t.bento.cards[0].title)}</h3>
-              <p>${escapeHtml(t.bento.cards[0].body)}</p>
+              <p>${escapeHtml(t.bento.cards[4].body)}</p>
             </div>
-            <span class="chapter-link" style="margin:0;"><span>${escapeHtml(t.nav.macosPro)}</span><span>→</span></span>
+            <span class="chapter-link"><span>${escapeHtml(t.pages.exploreMacCta)}</span><span>→</span></span>
           </a>
 
-          <a class="portal-cell" href="${privacyHref}" data-reveal style="--reveal-delay:70ms;">
+          <a class="portal-bento-card spotlight-card" href="${privacyHref}" data-reveal style="--reveal-delay:60ms;">
             <div>
+              <span class="sr-icon-well tinted">${SF_ICONS.shield}</span>
               <h3>${escapeHtml(t.pages.transparencyCardTitle)}</h3>
               <p>${escapeHtml(t.pages.transparencyCardBody)}</p>
             </div>
-            <span class="chapter-link" style="margin:0;"><span>${escapeHtml(t.pages.navPrivacy)}</span><span>→</span></span>
+            <span class="chapter-link"><span>${escapeHtml(t.pages.navPrivacy)}</span><span>→</span></span>
           </a>
 
-          <a class="portal-cell" href="${downloadHref}" data-reveal style="--reveal-delay:140ms;">
+          <a class="portal-bento-card spotlight-card" href="${downloadHref}" data-reveal style="--reveal-delay:120ms;">
             <div>
+              <span class="sr-icon-well tinted">${SF_ICONS.apple}</span>
               <h3>${escapeHtml(t.licensing.title)}</h3>
               <p>${escapeHtml(t.licensing.body)}</p>
             </div>
-            <span class="chapter-link" style="margin:0;"><span>${escapeHtml(t.pages.navDownload)}</span><span>→</span></span>
+            <span class="chapter-link"><span>${escapeHtml(t.pages.navDownload)}</span><span>→</span></span>
           </a>
         </div>
       </div>
@@ -238,89 +352,93 @@ export function renderHomePage(localeMeta, t) {
 }
 
 /* ==========================================================================
-   PAGE 2: /architecture/ — HOW IT WORKS, VISUAL WORKFLOW & 19 PROTOCOLS
+   PAGE 2: /architecture/ — ARCHITECTURAL SCHEMATIC, WORKFLOW STUDIO & 19 PROTOCOLS
    ========================================================================== */
 export function renderArchitecturePage(localeMeta, t) {
   const archWf = t.arch.workflow || {
     heading: t.protocols.title,
     sub: t.protocols.subtitle,
     cards: [
-      { key: 'create', title: 'Manual Creation & QR / URI Import', desc: t.protocols.subtitle, tags: 'Basic · Advanced · JSON · QR' },
+      { key: 'create', title: 'One-Step Subscriptions & Guided Manual Creation', desc: t.protocols.subtitle, tags: 'Clash · sing-box · Base64 · QR · JSON' },
       { key: 'nodes', title: t.bento.cards[2].title, desc: t.bento.cards[2].body, tags: 'Round-Robin · 204 Least-Ping · Race' },
       { key: 'diagnosis', title: '4-Stage Fault Diagnosis', desc: 'Step-by-step Network, DNS, Port, and TLS handshake verification.', tags: 'Network → DNS → Port → TLS' }
     ]
   };
 
   const mainHtml = `
-    <section class="page-lead-header">
+    <section class="page-lead-header studio-grid-stage">
       <div class="wrap">
         <div class="arch-lead-clean">
           <h1 class="display-h1">${escapeHtml(t.arch.title)}</h1>
           <p class="lead-prose">${escapeHtml(t.arch.subtitle)}</p>
           <div class="arch-pill-strip">
-            <span class="arch-summary-pill">${escapeHtml(t.hero.trust1)}</span>
-            <span class="arch-summary-pill">${escapeHtml(t.hero.trust2)}</span>
-            <span class="arch-summary-pill">${escapeHtml(t.nav.protocols)}</span>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- 1. 3-Stage Local Execution Data-Path Pipeline -->
-    <section class="editorial-band alt" style="padding:56px 0;">
-      <div class="wrap">
-        <div class="arch-pipeline-grid" data-reveal>
-          <div class="arch-stage-card is-primary">
-            <div class="arch-stage-top">
-              <span class="arch-stage-num">01</span>
-              <span class="sr-icon-well tinted">${SF_ICONS.iphone}</span>
-            </div>
-            <h3>${escapeHtml(t.arch.step1Title)}</h3>
-            <p>${escapeHtml(t.arch.step1Body)}</p>
-            <div class="arch-stage-tags mono">NetworkExtension (utun) · GeoIP · Per-App</div>
-          </div>
-
-          <div class="arch-flow-arrow" aria-hidden="true">
-            <span class="arch-flow-line"></span>
-          </div>
-
-          <div class="arch-stage-card">
-            <div class="arch-stage-top">
-              <span class="arch-stage-num">02</span>
-              <span class="sr-icon-well">${SF_ICONS.server}</span>
-            </div>
-            <h3>${escapeHtml(t.arch.step2Title)}</h3>
-            <p>${escapeHtml(t.arch.step2Body)}</p>
-            <div class="arch-stage-tags mono">TLS 1.3 · REALITY · QUIC · WireGuard</div>
-          </div>
-
-          <div class="arch-flow-arrow" aria-hidden="true">
-            <span class="arch-flow-line is-green"></span>
-          </div>
-
-          <div class="arch-stage-card">
-            <div class="arch-stage-top">
-              <span class="arch-stage-num">03</span>
-              <span class="sr-icon-well">${SF_ICONS.routingTab}</span>
-            </div>
-            <h3>${escapeHtml(t.arch.step3Title)}</h3>
-            <p>${escapeHtml(t.arch.step3Body)}</p>
-            <div class="arch-stage-tags mono">Encrypted Tunnel + Native Direct</div>
+            <span class="arch-summary-pill"><span class="trust-chip-dot"></span>${escapeHtml(t.hero.trust1)}</span>
+            <span class="arch-summary-pill"><span class="trust-chip-dot"></span>${escapeHtml(t.hero.trust2)}</span>
+            <span class="arch-summary-pill"><span class="trust-chip-dot"></span>${escapeHtml(t.nav.protocols)}</span>
           </div>
         </div>
 
-        <div class="arch-isolation-bar" data-reveal style="--reveal-delay:80ms;">
-          <div class="arch-isolation-text">
-            <span class="arch-status-dot" aria-hidden="true"></span>
-            <p><strong>${escapeHtml(t.arch.zeroTitle)}</strong> ${escapeHtml(t.arch.zeroBody)}</p>
+        <!-- Unified 3-Stage Local Execution Schematic Board -->
+        <div class="arch-schematic-board" style="margin-top:34px;" data-reveal>
+          <div class="arch-pipeline-grid">
+            <div class="arch-stage-card is-primary spotlight-card">
+              <div>
+                <div class="arch-stage-top">
+                  <span class="arch-stage-num">01 · LOCAL</span>
+                  <span class="sr-icon-well tinted">${SF_ICONS.iphone}</span>
+                </div>
+                <h3 style="margin-top:12px;">${escapeHtml(t.arch.step1Title)}</h3>
+                <p>${escapeHtml(t.arch.step1Body)}</p>
+              </div>
+              <div class="arch-stage-tags mono">NetworkExtension (utun) · GeoIP · Per-App</div>
+            </div>
+
+            <div class="arch-flow-arrow" aria-hidden="true">
+              <span class="arch-flow-line"></span>
+            </div>
+
+            <div class="arch-stage-card spotlight-card">
+              <div>
+                <div class="arch-stage-top">
+                  <span class="arch-stage-num">02 · ENDPOINT</span>
+                  <span class="sr-icon-well">${SF_ICONS.server}</span>
+                </div>
+                <h3 style="margin-top:12px;">${escapeHtml(t.arch.step2Title)}</h3>
+                <p>${escapeHtml(t.arch.step2Body)}</p>
+              </div>
+              <div class="arch-stage-tags mono">TLS 1.3 · REALITY · QUIC · WireGuard</div>
+            </div>
+
+            <div class="arch-flow-arrow" aria-hidden="true">
+              <span class="arch-flow-line is-green"></span>
+            </div>
+
+            <div class="arch-stage-card spotlight-card">
+              <div>
+                <div class="arch-stage-top">
+                  <span class="arch-stage-num">03 · TARGET</span>
+                  <span class="sr-icon-well">${SF_ICONS.routingTab}</span>
+                </div>
+                <h3 style="margin-top:12px;">${escapeHtml(t.arch.step3Title)}</h3>
+                <p>${escapeHtml(t.arch.step3Body)}</p>
+              </div>
+              <div class="arch-stage-tags mono">Encrypted Tunnel + Native Direct</div>
+            </div>
           </div>
-          <span class="arch-zero-badge mono">0 BYTES RELAYED</span>
+
+          <div class="arch-isolation-bar">
+            <div class="arch-isolation-text">
+              <span class="arch-status-dot" aria-hidden="true"></span>
+              <p><strong>${escapeHtml(t.arch.zeroTitle)}</strong> ${escapeHtml(t.arch.zeroBody)}</p>
+            </div>
+            <span class="arch-zero-badge mono">0 BYTES RELAYED</span>
+          </div>
         </div>
       </div>
     </section>
 
     <!-- 2. Interactive Visual Workflow Studio (Configure · Load Balance · Diagnose) -->
-    <section class="editorial-band">
+    <section class="editorial-band alt">
       <div class="wrap">
         <div class="arch-studio-split" data-shot-switcher>
           <div data-reveal>
@@ -340,7 +458,7 @@ export function renderArchitecturePage(localeMeta, t) {
             </div>
           </div>
 
-          <div class="arch-phone-pedestal" data-reveal style="--reveal-delay:90ms;">
+          <div class="arch-phone-pedestal" data-reveal style="--reveal-delay:80ms;">
             <div class="arch-pedestal-inner">
               <div class="bezel-iphone arch-showcase-iphone">
                 <div class="shot-stack">
@@ -365,16 +483,16 @@ export function renderArchitecturePage(localeMeta, t) {
     </section>
 
     <!-- 3. Complete 19-Protocol Bento Matrix -->
-    <section class="editorial-band alt" id="protocols">
+    <section class="editorial-band" id="protocols">
       <div class="wrap">
-        <div style="max-width:660px;margin-bottom:28px;" data-reveal>
+        <div style="max-width:680px;margin-bottom:28px;" data-reveal>
           <h2 class="display-h2">${escapeHtml(t.protocols.title)}</h2>
           <p class="lead-prose">${escapeHtml(t.protocols.subtitle)}</p>
         </div>
 
         <div class="proto-bento-grid">
           ${t.protocols.groups.map((grp, idx) => `
-          <article class="proto-bento-card${idx === 0 ? ' is-wide' : ''}" data-reveal style="--reveal-delay:${idx * 45}ms;">
+          <article class="proto-bento-card spotlight-card" data-reveal style="--reveal-delay:${idx * 45}ms;">
             <div>
               <div class="proto-bento-head">
                 <span class="proto-bento-num mono">0${idx + 1}</span>
@@ -391,7 +509,7 @@ export function renderArchitecturePage(localeMeta, t) {
     </section>
 
     <!-- 4. Tool vs. Commercial VPN Comparison -->
-    <section class="editorial-band">
+    <section class="editorial-band alt">
       <div class="wrap">
         <div style="max-width:680px;margin-bottom:24px;" data-reveal>
           <h2 class="display-h2">${escapeHtml(t.arch.compareHeading || t.arch.title)}</h2>
@@ -409,8 +527,8 @@ export function renderArchitecturePage(localeMeta, t) {
               ${t.arch.tableRows.map((row) => `
               <tr>
                 <td><strong>${escapeHtml(row[0])}</strong></td>
-                <td class="sr-col">${escapeHtml(row[1])}</td>
-                <td>${escapeHtml(row[2])}</td>
+                <td class="sr-col"><span class="cmp-check" aria-hidden="true">✓</span>${escapeHtml(row[1])}</td>
+                <td style="color:var(--ink-2);">${escapeHtml(row[2])}</td>
               </tr>`).join('')}
             </tbody>
           </table>
@@ -431,7 +549,7 @@ export function renderArchitecturePage(localeMeta, t) {
 }
 
 /* ==========================================================================
-   PAGE 3: /routing/ — SMART IP SPLIT-ROUTING & AUTOMATION (All Fake RFC 5737 IPs)
+   PAGE 3: /routing/ — SMART IP SPLIT-ROUTING & SCENE AUTOMATION WORKBENCH
    ========================================================================== */
 export function renderRoutingPage(localeMeta, t) {
   const countries = [
@@ -447,21 +565,27 @@ export function renderRoutingPage(localeMeta, t) {
   ];
 
   const mainHtml = `
-    <section class="page-lead-header">
+    <section class="page-lead-header studio-grid-stage">
       <div class="wrap">
         <div class="split-chapter">
           <div>
             <h1 class="display-h1">${escapeHtml(t.bento.cards[1].title)}</h1>
-            <p class="lead-prose" style="margin-bottom:22px;">${escapeHtml(t.bento.cards[1].body)}</p>
+            <p class="lead-prose">${escapeHtml(t.bento.cards[1].body)}</p>
 
+            <div class="arch-pill-strip">
+              <span class="arch-summary-pill">240+ 3:2 Flags</span>
+              <span class="arch-summary-pill">Xray · Clash · .list</span>
+              <span class="arch-summary-pill">Offline GeoIP / GeoSite</span>
+            </div>
+          </div>
+
+          <!-- Composed Widescreen + iPhone Duo Hardware Stage -->
+          <div class="routing-duo-stage">
             <div class="bezel-board">
               <img class="shot-light" src="/assets/screenshots/wide-routing-light.png" alt="SuperRay Split-Routing" width="1500" height="1290">
               <img class="shot-dark" src="/assets/screenshots/wide-routing-dark.png" alt="SuperRay Split-Routing Dark" width="1500" height="1290">
             </div>
-          </div>
-
-          <div style="max-width:320px;margin:0 auto;">
-            <div class="bezel-iphone">
+            <div class="routing-duo-iphone bezel-iphone">
               <img class="shot-light" src="/assets/screenshots/iphone-routing-light.png" alt="SuperRay iOS Routing" width="540" height="1172">
               <img class="shot-dark" src="/assets/screenshots/iphone-routing-dark.png" alt="SuperRay iOS Routing Dark" width="540" height="1172">
             </div>
@@ -470,82 +594,91 @@ export function renderRoutingPage(localeMeta, t) {
       </div>
     </section>
 
-    <section class="editorial-band alt" style="padding:56px 0;">
+    <!-- Unified Interactive GeoIP & Rule Engine Workbench -->
+    <section class="editorial-band alt" style="padding:58px 0;">
       <div class="wrap">
-        <div class="routing-simulator-grid" id="routing-simulator" data-reveal
+        <div class="studio-workbench-shell" id="routing-simulator" data-reveal
              data-verdict-direct="${escapeHtml(t.pages.uiDirect)}"
              data-verdict-proxy="${escapeHtml(t.pages.uiTunnelVerdict || 'Tunnel (utun)')}"
              data-verdict-blocked="${escapeHtml(t.pages.uiBlockedVerdict || 'Blocked')}">
-          <div class="sr-surface-group" style="padding:22px;">
-            <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:14px;">
-              <strong style="font-size:15.5px;">${escapeHtml(t.pages.uiByRegion)}</strong>
-              <div class="sr-segmented">
-                <button class="sr-seg-btn is-active" type="button" data-policy-btn="bypass-selected">${escapeHtml(t.pages.uiBypassSelected)}</button>
-                <button class="sr-seg-btn" type="button" data-policy-btn="proxy-selected">${escapeHtml(t.pages.uiProxySelected)}</button>
-              </div>
-            </div>
-
-            <div class="ip-recommend-strip">
-              <span style="display:inline-flex;align-items:center;gap:8px;">
-                <img class="flag-img" src="/assets/flags/cn.png" alt="CN">
-                <span>${escapeHtml(t.pages.uiAutoIpRecommend)}</span>
-              </span>
-              <button type="button" data-adopt-recommend style="color:var(--accent);font-weight:640;font-size:12.5px;">+ CN</button>
-            </div>
-
-            <div class="country-flag-grid">
-              ${countries.map((c) => `
-              <button class="country-toggle-chip${c.on ? ' is-selected' : ''}" type="button" data-country="${c.code}">
-                <img class="flag-img" src="/assets/flags/${c.code}.png" alt="${c.label}">
-                <span>${c.label}</span>
-              </button>`).join('')}
-            </div>
-
-            <div class="sr-divider" style="margin:16px 0;"></div>
-
-            <div style="display:flex;align-items:center;justify-content:space-between;padding:5px 0;">
-              <div>
-                <div style="font-size:13.8px;font-weight:580;">${escapeHtml(t.pages.uiLanDirect)}</div>
-                <div style="font-size:11.8px;color:var(--ink-2);">192.168.0.0/16 · AirDrop · NAS</div>
-              </div>
-              <button class="ios-switch" type="button" role="switch" aria-checked="true" data-sim-switch="lan" aria-label="LAN Interconnect"></button>
-            </div>
-
-            <div class="sr-divider"></div>
-
-            <div style="display:flex;align-items:center;justify-content:space-between;padding:5px 0;">
-              <div>
-                <div style="font-size:13.8px;font-weight:580;">${escapeHtml(t.pages.uiAdBlock)}</div>
-                <div style="font-size:11.8px;color:var(--ink-2);">GeoSite Category-Ads</div>
-              </div>
-              <button class="ios-switch" type="button" role="switch" aria-checked="true" data-sim-switch="adblock" aria-label="Ad Block"></button>
-            </div>
+          <div class="studio-workbench-bar">
+            <span class="window-dots" aria-hidden="true"><span></span><span></span><span></span></span>
+            <span class="mono" style="font-size:11.6px;color:var(--ink-2);font-weight:580;">SuperRay GeoIP &amp; Rule Engine · RFC 5737 Sandbox</span>
+            <span class="mono" style="font-size:11.3px;color:var(--accent);">utun0 · Local</span>
           </div>
 
-          <div class="sr-surface-group" style="padding:22px;">
-            <strong style="font-size:15.5px;display:block;margin-bottom:6px;">${escapeHtml(t.pages.routePreviewHeading)}</strong>
-            <p style="margin:0 0 12px;font-size:12.8px;color:var(--ink-2);">${escapeHtml(t.pages.uiClickFlagsHint)}</p>
+          <div class="routing-simulator-grid">
+            <div class="routing-sim-pane">
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:14px;">
+                <strong style="font-size:15.5px;">${escapeHtml(t.pages.uiByRegion)}</strong>
+                <div class="sr-segmented">
+                  <button class="sr-seg-btn is-active" type="button" data-policy-btn="bypass-selected">${escapeHtml(t.pages.uiBypassSelected)}</button>
+                  <button class="sr-seg-btn" type="button" data-policy-btn="proxy-selected">${escapeHtml(t.pages.uiProxySelected)}</button>
+                </div>
+              </div>
 
-            <div class="live-packet-table">
-              <div class="packet-route-row" data-sample-dest data-dest-cc="cn">
-                <span style="display:inline-flex;align-items:center;gap:8px;"><img class="flag-img" src="/assets/flags/cn.png" alt="CN"><span class="mono">198.51.100.18 (CN Example)</span></span>
-                <span class="route-verdict proxy">Tunnel</span>
+              <div class="ip-recommend-strip">
+                <span style="display:inline-flex;align-items:center;gap:8px;">
+                  <img class="flag-img" src="/assets/flags/cn.png" alt="CN">
+                  <span>${escapeHtml(t.pages.uiAutoIpRecommend)}</span>
+                </span>
+                <button type="button" data-adopt-recommend style="color:var(--accent);font-weight:660;font-size:12.5px;">+ CN</button>
               </div>
-              <div class="packet-route-row" data-sample-dest data-dest-cc="jp">
-                <span style="display:inline-flex;align-items:center;gap:8px;"><img class="flag-img" src="/assets/flags/jp.png" alt="JP"><span class="mono">203.0.113.88 (JP Example)</span></span>
-                <span class="route-verdict direct">Direct</span>
+
+              <div class="country-flag-grid">
+                ${countries.map((c) => `
+                <button class="country-toggle-chip${c.on ? ' is-selected' : ''}" type="button" data-country="${c.code}">
+                  <img class="flag-img" src="/assets/flags/${c.code}.png" alt="${c.label}">
+                  <span>${c.label}</span>
+                </button>`).join('')}
               </div>
-              <div class="packet-route-row" data-sample-dest data-dest-cc="us">
-                <span style="display:inline-flex;align-items:center;gap:8px;"><img class="flag-img" src="/assets/flags/us.png" alt="US"><span class="mono">192.0.2.44 (US Example)</span></span>
-                <span class="route-verdict proxy">Tunnel</span>
+
+              <div class="sr-divider" style="margin:16px 0;"></div>
+
+              <div style="display:flex;align-items:center;justify-content:space-between;padding:5px 0;">
+                <div>
+                  <div style="font-size:13.8px;font-weight:600;">${escapeHtml(t.pages.uiLanDirect)}</div>
+                  <div class="mono" style="font-size:11.5px;color:var(--ink-2);">192.168.0.0/16 · AirDrop · NAS</div>
+                </div>
+                <button class="ios-switch" type="button" role="switch" aria-checked="true" data-sim-switch="lan" aria-label="LAN Interconnect"></button>
               </div>
-              <div class="packet-route-row" data-sample-dest data-dest-kind="lan">
-                <span class="mono">192.168.1.20 · Local LAN</span>
-                <span class="route-verdict direct">LAN · Direct</span>
+
+              <div class="sr-divider"></div>
+
+              <div style="display:flex;align-items:center;justify-content:space-between;padding:5px 0;">
+                <div>
+                  <div style="font-size:13.8px;font-weight:600;">${escapeHtml(t.pages.uiAdBlock)}</div>
+                  <div class="mono" style="font-size:11.5px;color:var(--ink-2);">GeoSite Category-Ads</div>
+                </div>
+                <button class="ios-switch" type="button" role="switch" aria-checked="true" data-sim-switch="adblock" aria-label="Ad Block"></button>
               </div>
-              <div class="packet-route-row" data-sample-dest data-dest-kind="ad">
-                <span class="mono">ads.example.invalid</span>
-                <span class="route-verdict blocked">Blocked</span>
+            </div>
+
+            <div class="routing-sim-pane">
+              <strong style="font-size:15.5px;display:block;margin-bottom:6px;">${escapeHtml(t.pages.routePreviewHeading)}</strong>
+              <p style="margin:0 0 12px;font-size:12.8px;color:var(--ink-2);">${escapeHtml(t.pages.uiClickFlagsHint)}</p>
+
+              <div class="live-packet-table">
+                <div class="packet-route-row" data-sample-dest data-dest-cc="cn">
+                  <span style="display:inline-flex;align-items:center;gap:8px;"><img class="flag-img" src="/assets/flags/cn.png" alt="CN"><span class="mono">198.51.100.18 (CN)</span></span>
+                  <span class="route-verdict proxy">Tunnel</span>
+                </div>
+                <div class="packet-route-row" data-sample-dest data-dest-cc="jp">
+                  <span style="display:inline-flex;align-items:center;gap:8px;"><img class="flag-img" src="/assets/flags/jp.png" alt="JP"><span class="mono">203.0.113.88 (JP)</span></span>
+                  <span class="route-verdict direct">Direct</span>
+                </div>
+                <div class="packet-route-row" data-sample-dest data-dest-cc="us">
+                  <span style="display:inline-flex;align-items:center;gap:8px;"><img class="flag-img" src="/assets/flags/us.png" alt="US"><span class="mono">192.0.2.44 (US)</span></span>
+                  <span class="route-verdict proxy">Tunnel</span>
+                </div>
+                <div class="packet-route-row" data-sample-dest data-dest-kind="lan">
+                  <span class="mono">192.168.1.20 · Local LAN</span>
+                  <span class="route-verdict direct">LAN · Direct</span>
+                </div>
+                <div class="packet-route-row" data-sample-dest data-dest-kind="ad">
+                  <span class="mono">ads.example.invalid</span>
+                  <span class="route-verdict blocked">Blocked</span>
+                </div>
               </div>
             </div>
           </div>
@@ -553,6 +686,7 @@ export function renderRoutingPage(localeMeta, t) {
       </div>
     </section>
 
+    <!-- Scene Automation & Multi-Format Rule Code Studio -->
     <section class="editorial-band">
       <div class="wrap">
         <div class="split-chapter">
@@ -562,24 +696,42 @@ export function renderRoutingPage(localeMeta, t) {
 
             <div class="cc-tile-demo lg-pill" style="border-radius:22px;">
               <div style="display:flex;align-items:center;gap:12px;">
-                <span class="sr-icon-well tinted" style="border-radius:50%;width:40px;height:40px;">
+                <span class="sr-icon-well tinted" style="border-radius:50%;width:42px;height:42px;">
                   <img src="/assets/logo-mark.svg" alt="" style="width:22px;">
                 </span>
                 <div>
-                  <div style="font-size:13.8px;font-weight:640;">${escapeHtml(t.pages.uiControlCenterTitle || 'Control Center')}</div>
-                  <div style="font-size:12px;color:var(--ink-2);">${escapeHtml(t.pages.uiControlCenterSub || '1-Tap Silent Connect')}</div>
+                  <div style="font-size:14px;font-weight:650;">${escapeHtml(t.pages.uiControlCenterTitle || 'Control Center')}</div>
+                  <div style="font-size:12.2px;color:var(--ink-2);">${escapeHtml(t.pages.uiControlCenterSub || '1-Tap Silent Connect')}</div>
                 </div>
               </div>
               <button class="ios-switch" type="button" role="switch" aria-checked="true" data-standalone-switch aria-label="Control Center"></button>
             </div>
+
+            <div class="scene-policy-mini mono">
+              <div class="scene-policy-row">
+                <span>Wi-Fi · Studio-5G</span>
+                <span style="color:#1c9c42;">Direct Standby</span>
+              </div>
+              <div class="scene-policy-row">
+                <span>Wi-Fi · Public-Hotspot</span>
+                <span style="color:var(--accent);">Tokyo Edge · VLESS</span>
+              </div>
+              <div class="scene-policy-row">
+                <span>Cellular · 5G / LTE</span>
+                <span style="color:var(--accent);">Asia Least-Ping Pool</span>
+              </div>
+            </div>
           </div>
 
-          <div class="code-studio-card" data-reveal style="--reveal-delay:90ms;">
+          <div class="code-studio-card" data-reveal style="--reveal-delay:80ms;">
             <div class="code-studio-bar" data-tab-group="rule-code">
-              <div style="display:flex;gap:4px;flex-wrap:wrap;">
-                <button class="code-tab-btn is-active" type="button" data-tab-target="clash">Clash YAML</button>
-                <button class="code-tab-btn" type="button" data-tab-target="xray">Xray JSON</button>
-                <button class="code-tab-btn" type="button" data-tab-target="surge">Surge .list</button>
+              <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+                <span class="window-dots" aria-hidden="true"><span></span><span></span><span></span></span>
+                <div style="display:flex;gap:4px;flex-wrap:wrap;">
+                  <button class="code-tab-btn is-active" type="button" data-tab-target="clash">Clash YAML</button>
+                  <button class="code-tab-btn" type="button" data-tab-target="xray">Xray JSON</button>
+                  <button class="code-tab-btn" type="button" data-tab-target="surge">Surge .list</button>
+                </div>
               </div>
               <span class="mono" style="font-size:11px;color:#4ce072;">superray://routing</span>
             </div>
@@ -621,7 +773,7 @@ IP-CIDR,203.0.113.0/24,no-resolve</code></pre>
 }
 
 /* ==========================================================================
-   PAGE 4: /macos/ — MACOS PER-APP GLOBAL VPN & TOOLBOX
+   PAGE 4: /macos/ — MACOS PER-APP GLOBAL VPN & INSTRUMENT TOOLBOX
    ========================================================================== */
 export function renderMacosPage(localeMeta, t) {
   const macApps = [
@@ -633,15 +785,27 @@ export function renderMacosPage(localeMeta, t) {
   ];
 
   const mainHtml = `
-    <section class="page-lead-header">
+    <section class="page-lead-header studio-grid-stage">
       <div class="wrap">
         <div class="split-chapter">
           <div>
             <h1 class="display-h1">${escapeHtml(t.bento.cards[0].title)}</h1>
             <p class="lead-prose">${escapeHtml(t.bento.cards[0].body)}</p>
+
+            <div class="arch-pill-strip">
+              <span class="arch-summary-pill">Darwin libproc</span>
+              <span class="arch-summary-pill">Menu Bar Monitor</span>
+              <span class="arch-summary-pill">&lt; 0.5% Idle CPU</span>
+            </div>
           </div>
 
-          <div class="bezel-board">
+          <!-- Authentic macOS Window Chrome Frame -->
+          <div class="macos-window-frame">
+            <div class="macos-window-titlebar">
+              <span class="window-dots" aria-hidden="true"><span></span><span></span><span></span></span>
+              <span class="macos-window-label">SuperRay — macOS Native · Apple Silicon</span>
+              <span class="mono" style="font-size:11px;color:var(--accent);">utun3</span>
+            </div>
             <img class="shot-light" src="/assets/screenshots/wide-connect-light.png" alt="SuperRay Desktop Cockpit" width="1500" height="985">
             <img class="shot-dark" src="/assets/screenshots/wide-connect-dark.png" alt="SuperRay Desktop Cockpit Dark" width="1500" height="985">
           </div>
@@ -649,13 +813,13 @@ export function renderMacosPage(localeMeta, t) {
       </div>
     </section>
 
-    <section class="editorial-band alt" style="padding:56px 0;">
+    <section class="editorial-band alt" style="padding:58px 0;">
       <div class="wrap">
         <div class="per-app-workbench" id="per-app-board" data-reveal>
-          <div class="sr-surface-group" style="padding:22px;">
-            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
-              <strong style="font-size:16px;">${escapeHtml(t.stage.perAppLabel)}</strong>
-              <span class="mono" style="font-size:12px;color:var(--accent);"><strong data-active-app-count>3</strong> Apps → VPN</span>
+          <div class="sr-surface-group" style="padding:24px;">
+            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;">
+              <strong style="font-size:16.2px;">${escapeHtml(t.stage.perAppLabel)}</strong>
+              <span class="mono" style="font-size:12px;color:var(--accent);background:var(--accent-soft);padding:3.5px 10px;border-radius:999px;"><strong data-active-app-count>3</strong> Apps → VPN</span>
             </div>
             <div>
               ${macApps.map((a) => `
@@ -663,7 +827,7 @@ export function renderMacosPage(localeMeta, t) {
                 <div class="mac-app-info">
                   <span class="mac-app-glyph" style="background:${a.color};">${a.glyph}</span>
                   <div>
-                    <div style="font-size:13.8px;font-weight:600;">${escapeHtml(a.name)}</div>
+                    <div style="font-size:13.8px;font-weight:620;">${escapeHtml(a.name)}</div>
                     <div style="font-size:11.8px;color:var(--ink-2);">${escapeHtml(a.sub)}</div>
                   </div>
                 </div>
@@ -675,7 +839,10 @@ export function renderMacosPage(localeMeta, t) {
           <div class="socket-tree-log" style="display:flex;flex-direction:column;justify-content:space-between;">
             <div>
               <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;padding-bottom:10px;border-bottom:1px solid rgba(255,255,255,0.08);">
-                <span style="color:#fff;font-weight:640;">Per-App Process Socket Router</span>
+                <span style="display:inline-flex;align-items:center;gap:10px;">
+                  <span class="window-dots" aria-hidden="true"><span></span><span></span><span></span></span>
+                  <span style="color:#fff;font-weight:640;">Per-App Process Socket Router</span>
+                </span>
                 <span style="color:#4ce072;">0.0% Idle CPU</span>
               </div>
               <div style="display:grid;gap:7px;">
@@ -687,39 +854,73 @@ export function renderMacosPage(localeMeta, t) {
               </div>
             </div>
 
-            <div class="sr-waveform-box" style="background:rgba(255,255,255,0.04);margin-top:16px;">
-              <canvas class="sr-waveform-canvas"></canvas>
+            <div style="margin-top:16px;">
+              <div style="display:flex;align-items:center;justify-content:space-between;font-size:11px;color:#8c93a6;margin-bottom:6px;">
+                <span>${escapeHtml(t.pages.uiLiveWaveform)}</span>
+                <span><span style="color:#4DA3FF;">●</span> Tunnel &nbsp; <span style="color:#34C759;">●</span> Direct</span>
+              </div>
+              <div class="sr-waveform-box" style="background:rgba(255,255,255,0.04);">
+                <canvas class="sr-waveform-canvas"></canvas>
+              </div>
             </div>
           </div>
         </div>
       </div>
     </section>
 
+    <!-- 4-Card Instrument Bento Toolbox with Embedded Telemetry Previews -->
     <section class="editorial-band">
       <div class="wrap">
-        <h2 class="display-h2" style="margin-bottom:24px;" data-reveal>${escapeHtml(t.stage.tabToolbox)}</h2>
+        <h2 class="display-h2" style="margin-bottom:26px;" data-reveal>${escapeHtml(t.stage.tabToolbox)}</h2>
 
-        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px;">
-          <div class="sr-surface-group" data-reveal>
-            <span class="sr-icon-well tinted" style="margin-bottom:12px;">${SF_ICONS.cubeTab}</span>
-            <h3 style="margin:0 0 6px;font-size:16px;">${escapeHtml(t.stage.toolCapture)}</h3>
-            <p style="margin:0;font-size:13.4px;color:var(--ink-2);">${escapeHtml(t.pages.macToolCaptureDesc)}</p>
-          </div>
-          <div class="sr-surface-group" data-reveal style="--reveal-delay:60ms;">
-            <span class="sr-icon-well tinted" style="margin-bottom:12px;">${SF_ICONS.routingTab}</span>
-            <h3 style="margin:0 0 6px;font-size:16px;">${escapeHtml(t.stage.toolSandbox)}</h3>
-            <p style="margin:0;font-size:13.4px;color:var(--ink-2);">${escapeHtml(t.pages.macToolSandboxDesc)}</p>
-          </div>
-          <div class="sr-surface-group" data-reveal style="--reveal-delay:120ms;">
-            <span class="sr-icon-well tinted" style="margin-bottom:12px;">${SF_ICONS.globe}</span>
-            <h3 style="margin:0 0 6px;font-size:16px;">${escapeHtml(t.stage.toolDns)}</h3>
-            <p style="margin:0;font-size:13.4px;color:var(--ink-2);">${escapeHtml(t.pages.macToolDnsDesc)}</p>
-          </div>
-          <div class="sr-surface-group" data-reveal style="--reveal-delay:180ms;">
-            <span class="sr-icon-well tinted" style="margin-bottom:12px;">${SF_ICONS.qr}</span>
-            <h3 style="margin:0 0 6px;font-size:16px;">${escapeHtml(t.pages.macToolQrTitle)}</h3>
-            <p style="margin:0;font-size:13.4px;color:var(--ink-2);">${escapeHtml(t.pages.macToolQrDesc)}</p>
-          </div>
+        <div class="mac-toolbox-bento">
+          <article class="mac-tool-card spotlight-card" data-reveal>
+            <div>
+              <span class="sr-icon-well tinted" style="margin-bottom:14px;">${SF_ICONS.cubeTab}</span>
+              <h3 style="margin:0 0 6px;font-size:17px;">${escapeHtml(t.stage.toolCapture)}</h3>
+              <p style="margin:0;font-size:13.6px;color:var(--ink-2);">${escapeHtml(t.pages.macToolCaptureDesc)}</p>
+            </div>
+            <div class="mac-tool-telemetry">
+              <div>CONNECT api.github.com:443 · TLS 1.3 · 28 ms</div>
+              <div style="color:var(--accent);">utun3 → Tokyo Edge · VLESS (200 OK)</div>
+            </div>
+          </article>
+
+          <article class="mac-tool-card spotlight-card" data-reveal style="--reveal-delay:50ms;">
+            <div>
+              <span class="sr-icon-well tinted" style="margin-bottom:14px;">${SF_ICONS.routingTab}</span>
+              <h3 style="margin:0 0 6px;font-size:17px;">${escapeHtml(t.stage.toolSandbox)}</h3>
+              <p style="margin:0;font-size:13.6px;color:var(--ink-2);">${escapeHtml(t.pages.macToolSandboxDesc)}</p>
+            </div>
+            <div class="mac-tool-telemetry">
+              <div>Query: developer.apple.com (198.51.100.24)</div>
+              <div style="color:#1c9c42;">Matched: Clash Rule #1 → Proxy Tunnel</div>
+            </div>
+          </article>
+
+          <article class="mac-tool-card spotlight-card" data-reveal style="--reveal-delay:100ms;">
+            <div>
+              <span class="sr-icon-well tinted" style="margin-bottom:14px;">${SF_ICONS.globe}</span>
+              <h3 style="margin:0 0 6px;font-size:17px;">${escapeHtml(t.stage.toolDns)}</h3>
+              <p style="margin:0;font-size:13.6px;color:var(--ink-2);">${escapeHtml(t.pages.macToolDnsDesc)}</p>
+            </div>
+            <div class="mac-tool-telemetry">
+              <div>DoH 1.1.1.1: 14 ms ✓ &nbsp;|&nbsp; DoT 8.8.8.8: 19 ms ✓</div>
+              <div style="color:var(--ink-3);">RFC 8484 Encrypted Resolver Verified</div>
+            </div>
+          </article>
+
+          <article class="mac-tool-card spotlight-card" data-reveal style="--reveal-delay:150ms;">
+            <div>
+              <span class="sr-icon-well tinted" style="margin-bottom:14px;">${SF_ICONS.qr}</span>
+              <h3 style="margin:0 0 6px;font-size:17px;">${escapeHtml(t.pages.macToolQrTitle)}</h3>
+              <p style="margin:0;font-size:13.6px;color:var(--ink-2);">${escapeHtml(t.pages.macToolQrDesc)}</p>
+            </div>
+            <div class="mac-tool-telemetry">
+              <div>Display #1 Region Scan → QR Detected</div>
+              <div style="color:var(--accent);">vless://203.0.113.88:443 · Imported ✓</div>
+            </div>
+          </article>
         </div>
       </div>
     </section>
@@ -737,21 +938,17 @@ export function renderMacosPage(localeMeta, t) {
 }
 
 /* ==========================================================================
-   PAGE 5: /download/ — PLATFORMS, ONE-TIME LICENSING (10 DEVICES), QUICK START & FAQ
+   PAGE 5: /download/ — PLATFORMS, 10-DEVICE CONSTELLATION, QUICK START & FAQ
    ========================================================================== */
 export function renderDownloadPage(localeMeta, t) {
   const privacyHref = localeUrlPath(localeMeta.slug, 'privacy');
   const dl = t.dl || {};
-  const platforms = dl.platforms || [
-    { icon: 'iphone', name: 'iPhone & iPhone Duo', req: 'iOS 17.0+ · iOS 27 Ready', desc: '19 protocols, IP split-routing, Control Center 1-tap connect, camera QR import, and Wi-Fi/Cellular automation.' },
-    { icon: 'ipad', name: 'iPad', req: 'iPadOS 17.0+ · iPadOS 27 Ready', desc: 'Adaptive portrait & landscape split cockpit, Stage Manager support, load balancers, and rule-set management.' },
-    { icon: 'mac', name: 'Mac', req: 'macOS 14.0+ · Apple Silicon & Universal', desc: 'Per-App Global VPN, Menu Bar live traffic monitor, packet capture, route sandbox, DNS check, and screen QR scan.' }
-  ];
+  const platforms = dl.platforms || [];
   const rules = dl.rules || [];
   const quickSteps = dl.steps || [];
 
   const mainHtml = `
-    <section class="page-lead-header" style="padding-bottom:36px;">
+    <section class="page-lead-header studio-grid-stage" style="padding-bottom:52px;">
       <div class="wrap">
         <div class="dl-hero-head">
           <div>
@@ -767,9 +964,22 @@ export function renderDownloadPage(localeMeta, t) {
           </div>
         </div>
 
+        <!-- Functional 1-Purchase → 10-Device Seat Constellation Strip -->
+        <div class="seat-constellation-bar" data-reveal>
+          <div class="seat-devices-visual">
+            <span class="seat-device-pill">${SF_ICONS.iphone}<span>iPhone &amp; Duo</span></span>
+            <span class="seat-device-pill">${SF_ICONS.ipad}<span>iPad</span></span>
+            <span class="seat-device-pill">${SF_ICONS.mac}<span>Mac</span></span>
+          </div>
+          <div class="seat-meta-badges">
+            <span class="arch-zero-badge mono">1 APPLE ID → 10 DEVICES</span>
+            <span class="dl-req-badge mono">StoreKit 2</span>
+          </div>
+        </div>
+
         <div class="dl-platform-grid" data-reveal>
           ${platforms.map((pf) => `
-          <article class="dl-platform-card">
+          <article class="dl-platform-card spotlight-card">
             <div>
               <div class="dl-platform-top">
                 <span class="sr-icon-well tinted">${SF_ICONS[pf.icon] || SF_ICONS.apple}</span>
@@ -798,7 +1008,7 @@ export function renderDownloadPage(localeMeta, t) {
 
         <div class="dl-rules-grid">
           ${rules.map((r, idx) => `
-          <article class="dl-rule-card" data-reveal style="--reveal-delay:${idx * 50}ms;">
+          <article class="dl-rule-card spotlight-card" data-reveal style="--reveal-delay:${idx * 50}ms;">
             <div class="dl-rule-head">
               <span class="dl-rule-num mono">0${idx + 1}</span>
               <h3>${escapeHtml(r.title)}</h3>
@@ -827,8 +1037,8 @@ export function renderDownloadPage(localeMeta, t) {
             </div>
           </div>
 
-          <div class="sr-surface-group" style="padding:24px;" data-reveal style="--reveal-delay:80ms;">
-            <h3 style="margin:0 0 14px;font-size:17px;">${escapeHtml(t.specs.heading)}</h3>
+          <div class="sr-surface-group" style="padding:26px;" data-reveal style="--reveal-delay:80ms;">
+            <h3 style="margin:0 0 14px;font-size:17.5px;">${escapeHtml(t.specs.heading)}</h3>
             <dl class="spec-sheet-dl">
               <div><dt>${escapeHtml(t.specs.appNameLabel)}</dt><dd>SuperRay</dd></div>
               <div><dt>${escapeHtml(t.specs.versionLabel)}</dt><dd class="mono">v${APP_VERSION}</dd></div>
@@ -838,11 +1048,11 @@ export function renderDownloadPage(localeMeta, t) {
               <div><dt>${escapeHtml(t.specs.supportLabel)}</dt><dd><a href="mailto:${SUPPORT_EMAIL}" style="color:var(--accent);">${SUPPORT_EMAIL}</a></dd></div>
               <div><dt>${escapeHtml(t.specs.subFormatsLabel || 'Subscription Formats')}</dt><dd class="mono">URI / Base64 · Clash · sing-box · .ovpn · .conf</dd></div>
               <div><dt>${escapeHtml(t.specs.routingFormatsLabel)}</dt><dd class="mono">Xray · Clash · .list</dd></div>
-              <div><dt>${escapeHtml(t.specs.dataPolicyLabel)}</dt><dd>${escapeHtml(t.specs.dataPolicyValue)}</dd></div>
+              <div style="grid-column:1 / -1;"><dt>${escapeHtml(t.specs.dataPolicyLabel)}</dt><dd>${escapeHtml(t.specs.dataPolicyValue)}</dd></div>
             </dl>
-            <div style="margin-top:14px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;font-size:12.5px;color:var(--ink-2);">
+            <div style="margin-top:16px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;font-size:12.6px;color:var(--ink-2);">
               <span>${escapeHtml(t.oss.outerCaption)}</span>
-              <a href="${privacyHref}#open-source" style="color:var(--accent);font-weight:620;">${escapeHtml(t.oss.buttonLabel)} →</a>
+              <a href="${privacyHref}#open-source" style="color:var(--accent);font-weight:630;">${escapeHtml(t.oss.buttonLabel)} →</a>
             </div>
           </div>
         </div>
@@ -851,17 +1061,19 @@ export function renderDownloadPage(localeMeta, t) {
 
     <!-- FAQ -->
     <section class="editorial-band alt" id="faq" style="padding:58px 0 72px;">
-      <div class="wrap" style="max-width:860px;">
-        <h2 class="display-h2" style="margin-bottom:22px;" data-reveal>${escapeHtml(t.faq.title)}</h2>
-        <div class="faq-stack" data-reveal>
-          ${t.faq.items.map((item, idx) => `
-          <details class="faq-row"${idx === 0 ? ' open' : ''}>
-            <summary>
-              <span>${escapeHtml(item.q)}</span>
-              <span class="faq-plus" aria-hidden="true">+</span>
-            </summary>
-            <div class="faq-body">${escapeHtml(item.a)}</div>
-          </details>`).join('')}
+      <div class="wrap" style="max-width:880px;">
+        <h2 class="display-h2" style="margin-bottom:24px;" data-reveal>${escapeHtml(t.faq.title)}</h2>
+        <div class="faq-card-frame" data-reveal>
+          <div class="faq-stack">
+            ${t.faq.items.map((item, idx) => `
+            <details class="faq-row"${idx === 0 ? ' open' : ''}>
+              <summary>
+                <span>${escapeHtml(item.q)}</span>
+                <span class="faq-plus" aria-hidden="true">+</span>
+              </summary>
+              <div class="faq-body">${escapeHtml(item.a)}</div>
+            </details>`).join('')}
+          </div>
         </div>
       </div>
     </section>
@@ -879,7 +1091,7 @@ export function renderDownloadPage(localeMeta, t) {
 }
 
 /* ==========================================================================
-   PAGE 6: /privacy/ — OPEN TRANSPARENCY CENTER: PRIVACY, SYSTEM PERMISSIONS & OPEN-SOURCE KERNELS
+   PAGE 6: /privacy/ — APPLE PRIVACY LABEL, PERMISSIONS & 0-GPL OPEN-SOURCE
    ========================================================================== */
 export function renderPrivacyPage(localeMeta, t) {
   const ossItems = [
@@ -891,11 +1103,27 @@ export function renderPrivacyPage(localeMeta, t) {
   ];
 
   const mainHtml = `
-    <section class="page-lead-header">
+    <section class="page-lead-header studio-grid-stage">
       <div class="wrap">
         <div style="max-width:760px;">
           <h1 class="display-h1">${escapeHtml(t.pages.transparencyCardTitle)}</h1>
           <p class="lead-prose">${escapeHtml(t.pages.transparencyCardBody)}</p>
+        </div>
+
+        <!-- Apple App Store Privacy Nutrition Label Verification Banner -->
+        <div class="privacy-nutrition-banner" data-reveal>
+          <div class="privacy-nutrition-left">
+            <span class="privacy-shield-badge">${SF_ICONS.shield}</span>
+            <div>
+              <strong style="display:block;font-size:16px;letter-spacing:-0.015em;">${escapeHtml(t.specs.dataPolicyValue)}</strong>
+              <span style="font-size:13px;color:var(--ink-2);">${escapeHtml(t.specs.techProviderLabel)}: ${TECH_PROVIDER_LEGAL}</span>
+            </div>
+          </div>
+          <div class="privacy-pillars">
+            <span class="privacy-pillar-chip">0 Bytes Logged</span>
+            <span class="privacy-pillar-chip">AES-256-GCM E2EE</span>
+            <span class="privacy-pillar-chip">0-GPL Permissive OSS</span>
+          </div>
         </div>
       </div>
     </section>
@@ -908,7 +1136,7 @@ export function renderPrivacyPage(localeMeta, t) {
 
         <div class="perm-grid">
           ${t.pages.permissionsList.map((perm) => `
-          <div class="perm-card" data-reveal>
+          <div class="perm-card spotlight-card" data-reveal>
             <div class="perm-card-head">
               <strong>${escapeHtml(perm.name)}</strong>
               <span class="perm-scope-tag">${escapeHtml(perm.scope)}</span>
@@ -927,13 +1155,13 @@ export function renderPrivacyPage(localeMeta, t) {
 
         <div class="oss-public-grid">
           ${ossItems.map((it) => `
-          <div class="oss-public-card" data-reveal>
+          <div class="oss-public-card spotlight-card" data-reveal>
             <div>
               <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;">
-                <a href="${it.url}" target="_blank" rel="noopener" style="font-size:16px;font-weight:660;">${escapeHtml(it.name)} ↗</a>
+                <a href="${it.url}" target="_blank" rel="noopener" style="font-size:16px;font-weight:670;">${escapeHtml(it.name)} ↗</a>
                 <span class="oss-lic-badge">${escapeHtml(it.lic)}</span>
               </div>
-              <p style="margin:0;font-size:13.4px;color:var(--ink-2);line-height:1.6;">${escapeHtml(it.desc)}</p>
+              <p style="margin:0;font-size:13.5px;color:var(--ink-2);line-height:1.62;">${escapeHtml(it.desc)}</p>
             </div>
             <a href="${it.url}" target="_blank" rel="noopener" class="mono" style="font-size:11.5px;color:var(--accent);">${escapeHtml(it.url.replace('https://', ''))}</a>
           </div>`).join('')}
@@ -941,29 +1169,28 @@ export function renderPrivacyPage(localeMeta, t) {
       </div>
     </section>
 
-    <!-- 3. Privacy Policy & Client Tool Terms -->
+    <!-- 3. 2-Column Editorial Privacy Policy & Client Tool Terms -->
     <section class="editorial-band alt" style="padding:56px 0 72px;">
-      <div class="wrap" style="max-width:860px;">
-        <h2 class="display-h2" style="margin-bottom:8px;" data-reveal>${escapeHtml(t.privacy.title)}</h2>
-        <p style="margin:0 0 24px;font-size:13px;color:var(--ink-3);" data-reveal>
-          ${escapeHtml(t.privacy.updatedLabel)} · ${escapeHtml(t.specs.techProviderLabel)}: ${TECH_PROVIDER_LEGAL}
-        </p>
+      <div class="wrap">
+        <div class="privacy-editorial-layout">
+          <aside class="privacy-sticky-meta" data-reveal>
+            <h2 class="display-h2" style="font-size:21px;margin-bottom:8px;">${escapeHtml(t.privacy.title)}</h2>
+            <p style="margin:0 0 16px;font-size:12.8px;color:var(--ink-3);">${escapeHtml(t.privacy.updatedLabel)}</p>
+            <div class="sr-divider"></div>
+            <div style="display:grid;gap:8px;font-size:13px;color:var(--ink-2);">
+              <div><strong style="color:var(--ink);">${escapeHtml(t.specs.techProviderLabel)}:</strong> ${TECH_PROVIDER_LEGAL}</div>
+              <div><strong style="color:var(--ink);">Email:</strong> <a href="mailto:${SUPPORT_EMAIL}" style="color:var(--accent);">${SUPPORT_EMAIL}</a></div>
+              <div class="mono" style="font-size:11.8px;color:var(--ink-3);">SuperRay v${APP_VERSION} · iOS / iPadOS / macOS</div>
+            </div>
+          </aside>
 
-        <div class="sr-surface-group" style="padding:26px 28px;display:grid;gap:20px;" data-reveal>
-          ${t.privacy.sections.map((sec) => `
-          <section>
-            <h3 style="margin:0 0 6px;font-size:16.5px;">${escapeHtml(sec.h)}</h3>
-            <p style="margin:0;font-size:14.2px;color:var(--ink-2);line-height:1.7;">${escapeHtml(sec.p)}</p>
-          </section>`).join('')}
-
-          <div class="sr-divider" style="margin:4px 0;"></div>
-
-          <section>
-            <h3 style="margin:0 0 6px;font-size:16.5px;">${escapeHtml(t.footer.colContact)}</h3>
-            <p style="margin:0;font-size:14px;color:var(--ink-2);line-height:1.7;">
-              ${escapeHtml(t.specs.techProviderLabel)}: <strong>${TECH_PROVIDER_LEGAL}</strong> · <a href="mailto:${SUPPORT_EMAIL}" style="color:var(--accent);">${SUPPORT_EMAIL}</a>
-            </p>
-          </section>
+          <div class="sr-surface-group" style="padding:28px 30px;display:grid;gap:22px;" data-reveal>
+            ${t.privacy.sections.map((sec) => `
+            <section>
+              <h3 style="margin:0 0 6px;font-size:16.5px;">${escapeHtml(sec.h)}</h3>
+              <p style="margin:0;font-size:14.2px;color:var(--ink-2);line-height:1.72;">${escapeHtml(sec.p)}</p>
+            </section>`).join('')}
+          </div>
         </div>
       </div>
     </section>

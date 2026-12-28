@@ -98,7 +98,7 @@
     }
   }
 
-  // 6. Subtle 3D Hardware Specular Tilt on Device Frames
+  // 6. Subtle 3D Hardware Specular Tilt on Device Frames & Cursor Spotlight on Bento Cards
   if (!reducedMotion) {
     document.querySelectorAll('.bezel-iphone, .bezel-ipad').forEach((bezel) => {
       bezel.addEventListener('mousemove', (e) => {
@@ -106,12 +106,20 @@
         if (r.width <= 0 || r.height <= 0) return;
         const nx = (e.clientX - r.left) / r.width - 0.5;
         const ny = (e.clientY - r.top) / r.height - 0.5;
-        const rx = (-ny * 4.2).toFixed(2);
-        const ry = (nx * 4.2).toFixed(2);
+        const rx = (-ny * 3.8).toFixed(2);
+        const ry = (nx * 3.8).toFixed(2);
         bezel.style.transform = `perspective(1100px) rotateX(${rx}deg) rotateY(${ry}deg) translateY(-2px)`;
       });
       bezel.addEventListener('mouseleave', () => {
         bezel.style.transform = '';
+      });
+    });
+
+    document.querySelectorAll('.spotlight-card').forEach((card) => {
+      card.addEventListener('mousemove', (e) => {
+        const r = card.getBoundingClientRect();
+        card.style.setProperty('--mx', `${(e.clientX - r.left).toFixed(0)}px`);
+        card.style.setProperty('--my', `${(e.clientY - r.top).toFixed(0)}px`);
       });
     });
   }
