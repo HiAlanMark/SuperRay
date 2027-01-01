@@ -36606,55 +36606,55 @@
         }
       }
     },
-    "内置 Xray-core v26.12.22：支持 VLESS、VMess、Trojan、SS-2022、Hysteria2、MASQUE、WireGuard 与链式多跳代理": {
+    "内置 Xray-core v26.12.31：支持 VLESS、VMess、Trojan、SS-2022、Hysteria2、MASQUE、WireGuard 与链式多跳代理": {
       "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Built-in engine v26.12.22: VLESS, VMess, Trojan, SS-2022, Hysteria2, MASQUE, WireGuard & Multi-Hop Chaining"
+            "value": "Built-in engine v26.12.31: VLESS, VMess, Trojan, SS-2022, Hysteria2, MASQUE, WireGuard & Multi-Hop Chaining"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "engine v26.12.22 integrado: VLESS, VMess, Trojan, SS-2022, Hysteria2, MASQUE, WireGuard y cadenas multisalto"
+            "value": "engine v26.12.31 integrado: VLESS, VMess, Trojan, SS-2022, Hysteria2, MASQUE, WireGuard y cadenas multisalto"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "engine v26.12.22 intégré : VLESS, VMess, Trojan, SS-2022, Hysteria2, MASQUE, WireGuard et chaînage multi-sauts"
+            "value": "engine v26.12.31 intégré : VLESS, VMess, Trojan, SS-2022, Hysteria2, MASQUE, WireGuard et chaînage multi-sauts"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "内蔵 engine v26.12.22：VLESS、VMess、Trojan、SS-2022、Hysteria2、MASQUE、WireGuard、多段チェーンに対応"
+            "value": "内蔵 engine v26.12.31：VLESS、VMess、Trojan、SS-2022、Hysteria2、MASQUE、WireGuard、多段チェーンに対応"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "내장 engine v26.12.22: VLESS, VMess, Trojan, SS-2022, Hysteria2, MASQUE, WireGuard 및 멀티홉 체인 지원"
+            "value": "내장 engine v26.12.31: VLESS, VMess, Trojan, SS-2022, Hysteria2, MASQUE, WireGuard 및 멀티홉 체인 지원"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Встроенный engine v26.12.22: VLESS, VMess, Trojan, SS-2022, Hysteria2, MASQUE, WireGuard и многопрыжковые цепочки"
+            "value": "Встроенный engine v26.12.31: VLESS, VMess, Trojan, SS-2022, Hysteria2, MASQUE, WireGuard и многопрыжковые цепочки"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "内置 Xray-core v26.12.22：支持 VLESS、VMess、Trojan、SS-2022、Hysteria2、MASQUE、WireGuard 与链式多跳代理"
+            "value": "内置 Xray-core v26.12.31：支持 VLESS、VMess、Trojan、SS-2022、Hysteria2、MASQUE、WireGuard 与链式多跳代理"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "內建 engine v26.12.22：支援 VLESS、VMess、Trojan、SS-2022、Hysteria2、MASQUE、WireGuard 與鏈式多跳代理"
+            "value": "內建 engine v26.12.31：支援 VLESS、VMess、Trojan、SS-2022、Hysteria2、MASQUE、WireGuard 與鏈式多跳代理"
           }
         }
       }

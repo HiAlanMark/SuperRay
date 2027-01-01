@@ -403,9 +403,26 @@ public enum LibXrayBridge {
     }
 
     public static func testXrayConfig(_ xrayJson: String) async throws {
+        var effectiveJson = xrayJson
+        if let rawData = xrayJson.data(using: .utf8),
+           var root = (try? JSONSerialization.jsonObject(with: rawData)) as? [String: Any] {
+            var env = (root["env"] as? [String: Any]) ?? [:]
+            let assetPath = geodataAssetDirPath
+            if env["xray.location.asset"] == nil && !assetPath.isEmpty {
+                env["xray.location.asset"] = assetPath
+            }
+            if env["xray.location.cert"] == nil && !assetPath.isEmpty {
+                env["xray.location.cert"] = assetPath
+            }
+            root["env"] = env
+            if let patched = try? JSONSerialization.data(withJSONObject: root, options: [.withoutEscapingSlashes]),
+               let patchedStr = String(data: patched, encoding: .utf8) {
+                effectiveJson = patchedStr
+            }
+        }
         _ = try await invokeAsync(
             method: "testXray",
-            payload: ["xrayJson": xrayJson],
+            payload: ["xrayJson": effectiveJson],
             useIsolatedWorkerIfCoreBusy: true
         )
     }
@@ -556,6 +573,28 @@ public enum LibXrayBridge {
                         qp["brutalDown"] = normalizeBandwidthToken(legacyDown)
                     }
                     fm["quicParams"] = qp
+                    stream["finalmask"] = fm
+                }
+            }
+            // Xray-core v26.12.31 (#7531) replaced legacy `sudoku` finalmask with unified `tsudoku` (TCP + UDP)
+            if var fm = stream["finalmask"] as? [String: Any] {
+                var didUpgradeMask = false
+                for maskKey in ["tcp", "udp"] {
+                    if var masks = fm[maskKey] as? [[String: Any]] {
+                        var maskListChanged = false
+                        for idx in masks.indices {
+                            if (masks[idx]["type"] as? String)?.lowercased() == "sudoku" {
+                                masks[idx]["type"] = "tsudoku"
+                                maskListChanged = true
+                                didUpgradeMask = true
+                            }
+                        }
+                        if maskListChanged {
+                            fm[maskKey] = masks
+                        }
+                    }
+                }
+                if didUpgradeMask {
                     stream["finalmask"] = fm
                 }
             }
@@ -1089,6 +1128,9 @@ public enum LibXrayBridge {
     // MARK: - GeoData & Runtime Config Helpers
 
     public static func countGeoData(name: String, geoType: String, datDir: String) async -> Int? {
+        let outputJSONURL = URL(fileURLWithPath: datDir, isDirectory: true)
+            .appendingPathComponent("\(name).json")
+        let existedBefore = FileManager.default.fileExists(atPath: outputJSONURL.path)
         do {
             let data = try await invokeAsync(
                 method: "countGeoData",
@@ -1098,17 +1140,38 @@ public enum LibXrayBridge {
                     "datDir": datDir,
                 ]
             )
-            if let categories = data["categoryCount"] as? Int {
+            defer {
+                if !existedBefore {
+                    try? FileManager.default.removeItem(at: outputJSONURL)
+                }
+            }
+            if let categories = data["categoryCount"] as? Int, categories > 0 {
                 return categories
             }
-            if let rules = data["ruleCount"] as? Int {
+            if let rules = data["ruleCount"] as? Int, rules > 0 {
                 return rules
             }
-            if let list = data["categories"] as? [Any] {
+            if let list = data["categories"] as? [Any], !list.isEmpty {
                 return list.count
+            }
+            if let codes = data["codes"] as? [Any], !codes.isEmpty {
+                return codes.count
+            }
+            // libXray v26+ emits `<datDir>/<name>.json` with `{"codes":[{"code":"...","ruleCount":N},...]}`
+            if let fileData = try? Data(contentsOf: outputJSONURL),
+               let jsonObj = (try? JSONSerialization.jsonObject(with: fileData)) as? [String: Any] {
+                if let codes = jsonObj["codes"] as? [Any], !codes.isEmpty {
+                    return codes.count
+                }
+                if let categories = jsonObj["categories"] as? [Any], !categories.isEmpty {
+                    return categories.count
+                }
             }
             return nil
         } catch {
+            if !existedBefore {
+                try? FileManager.default.removeItem(at: outputJSONURL)
+            }
             return nil
         }
     }

@@ -7,7 +7,7 @@ import SuperExtraCore
 // MARK: - Unified Multi-Kernel Protocol Identification
 
 public enum SuperRayEngineKind: String, Codable, CaseIterable, Sendable {
-    /// Primary MPL-2.0 Xray-core v26.12.22 (VLESS, VMess, Trojan, SS/SS-2022, Hysteria2, WireGuard, MASQUE, SOCKS5, HTTP, Multi-Hop Chain)
+    /// Primary MPL-2.0 Xray-core v26.12.31 (VLESS, VMess, Trojan, SS/SS-2022, Hysteria2, WireGuard, MASQUE, SOCKS5, HTTP, Multi-Hop Chain)
     case xray
     /// Embedded SuperRay Native Extended Protocol Core (TUIC v5, AnyTLS, SSH Tunnel, ShadowTLS v3)
     case extraCore
