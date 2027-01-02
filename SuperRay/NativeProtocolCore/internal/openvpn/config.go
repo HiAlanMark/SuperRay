@@ -3,6 +3,7 @@ package openvpn
 import (
 	"crypto/tls"
 	"crypto/x509"
+	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
 	"encoding/pem"
@@ -20,22 +21,25 @@ type RemoteEndpoint struct {
 }
 
 type CompiledProfile struct {
-	Name             string           `json:"name"`
-	Remotes          []RemoteEndpoint `json:"remotes"`
-	Cipher           string           `json:"cipher"`
-	DataCiphers      []string         `json:"dataCiphers"`
-	AuthDigest       string           `json:"authDigest"`
-	Username         string           `json:"username"`
-	Password         string           `json:"password"`
-	CACertPEM        string           `json:"caCertPEM"`
-	ClientCertPEM    string           `json:"clientCertPEM"`
-	ClientKeyPEM     string           `json:"clientKeyPEM"`
-	TLSWrapMode      string           `json:"tlsWrapMode"` // "none", "tls-auth", "tls-crypt", "tls-crypt-v2"
-	KeyDirection     int              `json:"keyDirection"` // -1 = bidirectional, 0 = dir 0, 1 = dir 1
-	StaticKeyHex     string           `json:"staticKeyHex"`
-	TLSCryptV2WKcHex string           `json:"tlsCryptV2WKcHex"`
-	CompFraming      bool             `json:"compFraming"`
-	MTU              int              `json:"mtu"`
+	Name               string           `json:"name"`
+	Remotes            []RemoteEndpoint `json:"remotes"`
+	Cipher             string           `json:"cipher"`
+	DataCiphers        []string         `json:"dataCiphers"`
+	AuthDigest         string           `json:"authDigest"`
+	Username           string           `json:"username"`
+	Password           string           `json:"password"`
+	CACertPEM          string           `json:"caCertPEM"`
+	ClientCertPEM      string           `json:"clientCertPEM"`
+	ClientKeyPEM       string           `json:"clientKeyPEM"`
+	TLSWrapMode        string           `json:"tlsWrapMode"`  // "none", "tls-auth", "tls-crypt", "tls-crypt-v2"
+	KeyDirection       int              `json:"keyDirection"` // -1 = bidirectional, 0 = dir 0, 1 = dir 1
+	StaticKeyHex       string           `json:"staticKeyHex"`
+	TLSCryptV2WKcHex   string           `json:"tlsCryptV2WKcHex"`
+	CompFraming        bool             `json:"compFraming"`
+	CompMode           string           `json:"compMode"` // "", "v1", "v1-swap", "v2"
+	MTU                int              `json:"mtu"`
+	PingSeconds        int              `json:"pingSeconds"`
+	PingRestartSeconds int              `json:"pingRestartSeconds"`
 }
 
 func ParseAndValidateOVPN(ovpnText, profileName, overrideUser, overridePass string) (*CompiledProfile, error) {
@@ -55,15 +59,23 @@ func ParseAndValidateOVPN(ovpnText, profileName, overrideUser, overridePass stri
 
 	defaultProto := "UDP"
 	defaultPort := 1194
+	var inlineUser, inlinePass, keyPassphrase string
 
 	lines := strings.Split(strings.ReplaceAll(ovpnText, "\r\n", "\n"), "\n")
 	for i := 0; i < len(lines); i++ {
 		rawLine := strings.TrimSpace(lines[i])
+		if strings.HasPrefix(rawLine, "#superray-key-passphrase ") {
+			b64 := strings.TrimSpace(strings.TrimPrefix(rawLine, "#superray-key-passphrase "))
+			if dec, err := base64.StdEncoding.DecodeString(b64); err == nil {
+				keyPassphrase = string(dec)
+			}
+			continue
+		}
 		if rawLine == "" || strings.HasPrefix(rawLine, "#") || strings.HasPrefix(rawLine, ";") {
 			continue
 		}
 
-		// Inline XML-like PEM/key blocks: <ca>, <cert>, <key>, <tls-auth>, <tls-crypt>, <tls-crypt-v2>
+		// Inline XML-like PEM/key blocks: <ca>, <cert>, <key>, <tls-auth>, <tls-crypt>, <tls-crypt-v2>, <auth-user-pass>
 		if strings.HasPrefix(rawLine, "<") && strings.HasSuffix(rawLine, ">") && !strings.HasPrefix(rawLine, "</") {
 			tagName := strings.ToLower(strings.TrimSuffix(strings.TrimPrefix(rawLine, "<"), ">"))
 			endTag := "</" + tagName + ">"
@@ -83,6 +95,14 @@ func ParseAndValidateOVPN(ovpnText, profileName, overrideUser, overridePass stri
 				p.ClientCertPEM = content
 			case "key":
 				p.ClientKeyPEM = content
+			case "auth-user-pass":
+				creds := strings.Split(strings.ReplaceAll(content, "\r\n", "\n"), "\n")
+				if len(creds) >= 1 {
+					inlineUser = strings.TrimSpace(creds[0])
+				}
+				if len(creds) >= 2 {
+					inlinePass = strings.TrimSpace(creds[1])
+				}
 			case "tls-auth":
 				p.TLSWrapMode = "tls-auth"
 				keyBytes, err := parseOpenVPNStaticKeyV1(content)
@@ -174,12 +194,43 @@ func ParseAndValidateOVPN(ovpnText, profileName, overrideUser, overridePass stri
 					p.KeyDirection = d
 				}
 			}
-		case "comp-lzo", "compress":
+		case "comp-lzo":
+			if len(tokens) >= 2 && strings.EqualFold(tokens[1], "no") {
+				// note: `comp-lzo no` STILL enables 1-byte v1 compression framing (0xFA) in OpenVPN!
+				p.CompFraming = true
+				p.CompMode = "v1"
+			} else {
+				p.CompFraming = true
+				p.CompMode = "v1"
+			}
+		case "compress":
 			p.CompFraming = true
+			p.CompMode = ResolveCompressionMode(tokens[1:])
 		case "tun-mtu":
 			if len(tokens) >= 2 {
 				if m, err := strconv.Atoi(tokens[1]); err == nil && m >= 576 && m <= 9000 {
 					p.MTU = m
+				}
+			}
+		case "ping":
+			if len(tokens) >= 2 {
+				if n, err := strconv.Atoi(tokens[1]); err == nil && n > 0 {
+					p.PingSeconds = n
+				}
+			}
+		case "ping-restart", "ping-exit":
+			if len(tokens) >= 2 {
+				if n, err := strconv.Atoi(tokens[1]); err == nil && n > 0 {
+					p.PingRestartSeconds = n
+				}
+			}
+		case "keepalive":
+			if len(tokens) >= 3 {
+				if n1, err := strconv.Atoi(tokens[1]); err == nil && n1 > 0 {
+					p.PingSeconds = n1
+				}
+				if n2, err := strconv.Atoi(tokens[2]); err == nil && n2 > 0 {
+					p.PingRestartSeconds = n2
 				}
 			}
 		}
@@ -228,14 +279,75 @@ func ParseAndValidateOVPN(ovpnText, profileName, overrideUser, overridePass stri
 	}
 
 	if strings.TrimSpace(p.ClientCertPEM) != "" || strings.TrimSpace(p.ClientKeyPEM) != "" {
+		decryptedKeyPEM, err := maybeDecryptClientKeyPEM(p.ClientKeyPEM, keyPassphrase, overridePass)
+		if err != nil {
+			return nil, err
+		}
+		p.ClientKeyPEM = decryptedKeyPEM
 		if _, err := tls.X509KeyPair([]byte(p.ClientCertPEM), []byte(p.ClientKeyPEM)); err != nil {
 			return nil, fmt.Errorf("OpenVPN <cert>/<key> pair invalid: %w", err)
 		}
 	}
 
-	p.Username = strings.TrimSpace(overrideUser)
-	p.Password = overridePass
+	if strings.TrimSpace(overrideUser) != "" {
+		p.Username = strings.TrimSpace(overrideUser)
+		p.Password = overridePass
+	} else if inlineUser != "" {
+		p.Username = inlineUser
+		p.Password = inlinePass
+	} else {
+		p.Password = overridePass
+	}
 	return p, nil
+}
+
+// ResolveCompressionMode maps OpenVPN `compress [alg]` tokens to exact wire framing ("v1", "v1-swap", "v2").
+func ResolveCompressionMode(args []string) string {
+	if len(args) == 0 {
+		// Bare `compress` uses COMP_ALG_STUB without swap (v1 0xFA prefix)
+		return "v1"
+	}
+	switch strings.ToLower(strings.TrimSpace(args[0])) {
+	case "stub-v2", "lz4-v2":
+		return "v2"
+	case "lz4":
+		return "v1-swap"
+	case "stub":
+		// In OpenVPN options.c, `compress stub` sets `COMP_ALG_STUB` with `COMP_F_SWAP` (0xFB tail-byte swap)!
+		return "v1-swap"
+	case "lzo":
+		return "v1"
+	default:
+		return "v1"
+	}
+}
+
+func maybeDecryptClientKeyPEM(keyPEM, keyPassphrase, fallbackPass string) (string, error) {
+	blk, _ := pem.Decode([]byte(keyPEM))
+	if blk == nil {
+		return keyPEM, nil
+	}
+	//nolint:staticcheck // Needed for standard OpenVPN legacy Proc-Type: 4,ENCRYPTED PEM keys
+	if x509.IsEncryptedPEMBlock(blk) {
+		pw := keyPassphrase
+		if pw == "" {
+			pw = fallbackPass
+		}
+		if pw == "" {
+			return "", errors.New("OpenVPN <key> PEM is encrypted; please provide the private key passphrase")
+		}
+		//nolint:staticcheck
+		der, err := x509.DecryptPEMBlock(blk, []byte(pw))
+		if err != nil {
+			return "", fmt.Errorf("failed to decrypt OpenVPN <key> PEM with passphrase: %w", err)
+		}
+		cleanBlk := &pem.Block{
+			Type:  blk.Type,
+			Bytes: der,
+		}
+		return string(pem.EncodeToMemory(cleanBlk)), nil
+	}
+	return keyPEM, nil
 }
 
 func (p *CompiledProfile) ToJSON() (string, error) {

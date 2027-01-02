@@ -1282,11 +1282,9 @@ private struct CustomRuleEditorSheet: View {
                             .font(AppTheme.rowTitleFont)
                         Spacer()
                         Picker(tr("匹配类型"), selection: $matchField) {
-                            Text(RouteMatchField.ipCIDR.title).tag(RouteMatchField.ipCIDR)
-                            Text(RouteMatchField.geoip.title).tag(RouteMatchField.geoip)
-                            Text(RouteMatchField.domainSuffix.title).tag(RouteMatchField.domainSuffix)
-                            Text(RouteMatchField.domainKeyword.title).tag(RouteMatchField.domainKeyword)
-                            Text(RouteMatchField.domainFull.title).tag(RouteMatchField.domainFull)
+                            ForEach(RouteMatchField.allCases, id: \.self) { field in
+                                Text(field.title).tag(field)
+                            }
                         }
                         .labelsHidden()
                         .pickerStyle(.menu)

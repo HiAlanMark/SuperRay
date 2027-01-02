@@ -504,14 +504,23 @@ private enum VisualOutboundProtocol: String, CaseIterable, Identifiable {
 
     var usesStandardStreamTransport: Bool {
         switch self {
-        case .vless, .vmess, .trojan:
+        case .vless, .vmess, .trojan, .shadowsocks:
             return true
-        case .shadowsocks, .hysteria2, .masque, .wireguard, .socks, .http:
+        case .hysteria2, .masque, .wireguard, .socks, .http:
             return false
         }
     }
 
-    var supportsMuxAndStreamSockopt: Bool {
+    var supportsNativeMultiplex: Bool {
+        switch self {
+        case .vless, .vmess:
+            return true
+        default:
+            return false
+        }
+    }
+
+    var supportsTCPFastOpen: Bool {
         switch self {
         case .vless, .vmess, .trojan, .shadowsocks, .socks, .http:
             return true
@@ -539,6 +548,15 @@ private enum VisualTransportNetwork: String, CaseIterable, Identifiable {
         case .xhttp: return "XHTTP (SplitHTTP)"
         case .httpupgrade: return "HTTPUpgrade"
         case .kcp: return "mKCP (UDP)"
+        }
+    }
+
+    var supportsReality: Bool {
+        switch self {
+        case .tcp, .xhttp, .grpc:
+            return true
+        case .ws, .httpupgrade, .kcp:
+            return false
         }
     }
 }
@@ -581,6 +599,7 @@ private struct VisualOutboundDraft: Equatable {
     var hy2UpBandwidth: String = ""
     var hy2DownBandwidth: String = ""
     var hy2HopPorts: String = ""
+    var hy2HopInterval: String = "30"
 
     // MASQUE (HTTP/3 & Cloudflare WARP Zero-Trust) Specific
     var masqueWarpMode: Bool = false
@@ -606,6 +625,7 @@ private struct VisualOutboundDraft: Equatable {
     var grpcAuthority: String = ""
     var grpcMultiMode: Bool = false
     var xhttpMode: String = "auto"
+    var xhttpExtraJSON: String = ""
     var kcpHeaderType: String = "none"
     var kcpSeed: String = ""
     var kcpMTUText: String = "1350"
@@ -648,7 +668,7 @@ private struct VisualOutboundDraft: Equatable {
         "2022-blake3-chacha20-poly1305",
         "none",
     ]
-    static let utlsFingerprints = ["chrome", "safari", "ios", "firefox", "edge", "360", "qq", "random", "randomized", ""]
+    static let utlsFingerprints = ["chrome", "safari", "ios", "firefox", "edge", "auto", "360", "qq", "random", "randomized", ""]
     static let xhttpModes = ["auto", "packet-up", "stream-up", "stream-one"]
     static let kcpHeaderTypes = ["none", "srtp", "utp", "wechat-video", "dtls", "wireguard", "dns"]
     static let domainStrategies = ["AsIs", "UseIP", "UseIPv4v6", "UseIPv6v4", "UseIPv4", "UseIPv6"]
@@ -661,7 +681,7 @@ private struct VisualOutboundDraft: Equatable {
             || domainStrategy != "AsIs"
             || !dialerProxyTag.isEmpty
             || tcpHeaderHttpEnabled
-            || ssUoTEnabled
+            || !xhttpExtraJSON.isEmpty
             || hy2ObfsEnabled
             || !hy2UpBandwidth.isEmpty
             || !hy2DownBandwidth.isEmpty
@@ -692,6 +712,12 @@ private struct VisualOutboundDraft: Equatable {
         draft.security = .none
 
         if let settings = root["settings"] as? [String: Any] {
+            if let mpx = settings["multiplex"] as? [String: Any] {
+                draft.muxEnabled = true
+                if let c = (mpx["maxInnerConns"] as? NSNumber)?.intValue, c > 0 { draft.muxConcurrencyText = "\(c)" }
+                if let xc = (mpx["xudpMaxInnerConns"] as? NSNumber)?.intValue, xc > 0 { draft.muxXudpConcurrencyText = "\(xc)" }
+                if let qp = mpx["xudpProxyUDP443"] as? String, !qp.isEmpty { draft.muxUdp443Policy = qp }
+            }
             switch parsedProto {
             case .vless:
                 if let vnext = (settings["vnext"] as? [[String: Any]])?.first {
@@ -838,6 +864,9 @@ private struct VisualOutboundDraft: Equatable {
                                 draft.hy2ObfsPassword = (mSettings["password"] as? String) ?? ""
                             } else if mType == "udphop" {
                                 draft.hy2HopPorts = (mSettings["remotePorts"] as? String) ?? ""
+                                if let iv = mSettings["interval"] as? String, !iv.isEmpty {
+                                    draft.hy2HopInterval = iv
+                                }
                             }
                         }
                     }
@@ -863,12 +892,16 @@ private struct VisualOutboundDraft: Equatable {
                 let rawNet = ((stream["network"] as? String) ?? "tcp").lowercased()
                 let normalizedNet: String
                 switch rawNet {
+                case "", "raw": normalizedNet = "tcp"
                 case "splithttp": normalizedNet = "xhttp"
                 case "mkcp": normalizedNet = "kcp"
-                case "raw": normalizedNet = "tcp"
                 default: normalizedNet = rawNet
                 }
-                draft.network = VisualTransportNetwork(rawValue: normalizedNet) ?? .tcp
+                guard let parsedNet = VisualTransportNetwork(rawValue: normalizedNet) else {
+                    // Unsupported/experimental stream transport (e.g. `xdrive`) — open safely in Raw JSON mode without overwriting!
+                    return nil
+                }
+                draft.network = parsedNet
 
                 switch draft.network {
                 case .tcp:
@@ -908,6 +941,12 @@ private struct VisualOutboundDraft: Equatable {
                         draft.wsOrHttpPath = (xh["path"] as? String) ?? "/"
                         draft.wsOrHttpHost = (xh["host"] as? String) ?? ""
                         draft.xhttpMode = (xh["mode"] as? String) ?? "auto"
+                        if let extraObj = xh["extra"] as? [String: Any],
+                           !extraObj.isEmpty,
+                           let extraData = try? JSONSerialization.data(withJSONObject: extraObj, options: [.sortedKeys, .withoutEscapingSlashes]),
+                           let extraStr = String(data: extraData, encoding: .utf8) {
+                            draft.xhttpExtraJSON = extraStr
+                        }
                     }
                 case .httpupgrade:
                     if let hu = stream["httpupgradeSettings"] as? [String: Any] {
@@ -916,20 +955,35 @@ private struct VisualOutboundDraft: Equatable {
                     }
                 case .kcp:
                     if let kcp = stream["kcpSettings"] as? [String: Any] {
-                        if let mtu = kcp["mtu"] as? Int { draft.kcpMTUText = "\(mtu)" }
-                        if let up = kcp["uplinkCapacity"] as? Int { draft.kcpUpCapText = "\(up)" }
-                        if let down = kcp["downlinkCapacity"] as? Int { draft.kcpDownCapText = "\(down)" }
-                        draft.kcpCongestion = (kcp["congestion"] as? Bool) ?? false
+                        if let mtu = (kcp["mtu"] as? NSNumber)?.intValue { draft.kcpMTUText = "\(mtu)" }
+                        if let up = (kcp["uplinkCapacity"] as? NSNumber)?.intValue { draft.kcpUpCapText = "\(up)" }
+                        if let down = (kcp["downlinkCapacity"] as? NSNumber)?.intValue { draft.kcpDownCapText = "\(down)" }
                         draft.kcpSeed = (kcp["seed"] as? String) ?? ""
                         if let hdr = kcp["header"] as? [String: Any], let hType = hdr["type"] as? String {
                             draft.kcpHeaderType = hType
                         }
                     }
+                    if let fm = stream["finalmask"] as? [String: Any],
+                       let udpArr = fm["udp"] as? [[String: Any]] {
+                        for mask in udpArr where ((mask["type"] as? String) ?? "").lowercased() == "mkcp-legacy" {
+                            if let ms = mask["settings"] as? [String: Any] {
+                                if let hdrName = ms["header"] as? String, !hdrName.isEmpty {
+                                    draft.kcpHeaderType = (hdrName == "wechat") ? "wechat-video" : hdrName
+                                } else if let seedVal = ms["value"] as? String, !seedVal.isEmpty {
+                                    draft.kcpSeed = seedVal
+                                }
+                            }
+                        }
+                    }
                 }
             }
 
-            let rawSec = ((stream["security"] as? String) ?? (parsedProto == .hysteria2 ? "tls" : "none")).lowercased()
-            draft.security = VisualTransportSecurity(rawValue: rawSec) ?? .none
+            let rawSec = ((stream["security"] as? String) ?? (parsedProto == .hysteria2 || parsedProto == .masque ? "tls" : "none")).lowercased()
+            let normalizedSec = rawSec.isEmpty ? "none" : rawSec
+            guard let parsedSec = VisualTransportSecurity(rawValue: normalizedSec) else {
+                return nil
+            }
+            draft.security = parsedSec
 
             if draft.security == .tls, let tls = stream["tlsSettings"] as? [String: Any] {
                 draft.serverName = (tls["serverName"] as? String) ?? ""
@@ -964,7 +1018,7 @@ private struct VisualOutboundDraft: Equatable {
             }
         }
 
-        if let mux = root["mux"] as? [String: Any] {
+        if !draft.muxEnabled, let mux = root["mux"] as? [String: Any] {
             draft.muxEnabled = (mux["enabled"] as? Bool) ?? false
             if let c = mux["concurrency"] as? Int { draft.muxConcurrencyText = "\(c)" }
             if let xc = mux["xudpConcurrency"] as? Int { draft.muxXudpConcurrencyText = "\(xc)" }
@@ -1007,11 +1061,14 @@ private struct VisualOutboundDraft: Equatable {
         case .masque:
             if masqueWarpMode {
                 if wgSecretKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                    return tr("Cloudflare WARP MASQUE 模式请填写本机私钥 (Private Key)。")
+                    return tr("Cloudflare WARP MASQUE 模式请填写 ECDSA P-256 客户端私钥 (PKCS#8 / SEC1)。")
                 }
                 if wgPeerPublicKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                    return tr("Cloudflare WARP MASQUE 模式请填写服务端公钥 (Public Key)。")
+                    return tr("Cloudflare WARP MASQUE 模式请填写 ECDSA P-256 服务端公钥 (PKIX)。")
                 }
+            }
+            if !xhttpExtraJSON.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                // ignore xhttpExtraJSON when on masque
             }
         case .wireguard:
             if wgSecretKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
@@ -1041,6 +1098,16 @@ private struct VisualOutboundDraft: Equatable {
             }
         }
 
+        if proto.usesStandardStreamTransport && network == .xhttp {
+            let extraRaw = xhttpExtraJSON.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !extraRaw.isEmpty {
+                guard let extraData = extraRaw.data(using: .utf8),
+                      ((try? JSONSerialization.jsonObject(with: extraData)) as? [String: Any]) != nil else {
+                    return tr("XHTTP Extra 参数必须是合法的 JSON 对象（如 {\"xmux\":{...}}）。")
+                }
+            }
+        }
+
         return nil
     }
 
@@ -1059,61 +1126,112 @@ private struct VisualOutboundDraft: Equatable {
         let cleanAddr = address.trimmingCharacters(in: .whitespacesAndNewlines)
         let cleanSecret = uuidOrPassword.trimmingCharacters(in: .whitespacesAndNewlines)
 
+        let prevSettings = (root["settings"] as? [String: Any]) ?? [:]
+        let prevStream = (root["streamSettings"] as? [String: Any]) ?? [:]
+
+        func buildUpdatedSockopt(includeTFO: Bool) -> [String: Any] {
+            var sockopt = (prevStream["sockopt"] as? [String: Any]) ?? [:]
+            if includeTFO && tcpFastOpen {
+                sockopt["tcpFastOpen"] = true
+            } else {
+                sockopt.removeValue(forKey: "tcpFastOpen")
+            }
+            if !domainStrategy.isEmpty && domainStrategy != "AsIs" {
+                sockopt["domainStrategy"] = domainStrategy
+            } else {
+                sockopt.removeValue(forKey: "domainStrategy")
+            }
+            let cleanDialer = dialerProxyTag.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !cleanDialer.isEmpty {
+                sockopt["dialerProxy"] = cleanDialer
+            } else {
+                sockopt.removeValue(forKey: "dialerProxy")
+            }
+            return sockopt
+        }
+
+        func applyMultiplex(to settingsDict: inout [String: Any], activeFlow: String) {
+            if muxEnabled {
+                var mpx = (settingsDict["multiplex"] as? [String: Any]) ?? [:]
+                let tcpConns = max(1, min(128, Int(muxConcurrencyText.trimmingCharacters(in: .whitespaces)) ?? 8))
+                let xudpConns = max(1, min(128, Int(muxXudpConcurrencyText.trimmingCharacters(in: .whitespaces)) ?? 16))
+                if activeFlow.lowercased().hasPrefix("xtls-rprx-vision") {
+                    mpx.removeValue(forKey: "maxInnerConns")
+                } else {
+                    mpx["maxInnerConns"] = tcpConns
+                }
+                mpx["xudpMaxInnerConns"] = xudpConns
+                mpx["xudpProxyUDP443"] = muxUdp443Policy
+                settingsDict["multiplex"] = mpx
+            } else {
+                settingsDict.removeValue(forKey: "multiplex")
+            }
+        }
+
         root["tag"] = (root["tag"] as? String)?.isEmpty == false ? root["tag"] : "proxy"
+        root.removeValue(forKey: "mux")
 
         switch proto {
         case .vless:
             root["protocol"] = "vless"
             let cleanEnc = vlessEncryption.trimmingCharacters(in: .whitespacesAndNewlines)
-            var settingsDict: [String: Any] = [
-                "address": cleanAddr.isEmpty ? "example.com" : cleanAddr,
-                "port": portVal,
-                "id": cleanSecret.isEmpty ? "00000000-0000-0000-0000-000000000000" : cleanSecret,
-                "encryption": cleanEnc.isEmpty ? "none" : cleanEnc,
-            ]
+            var settingsDict = prevSettings
+            settingsDict.removeValue(forKey: "vnext")
+            settingsDict["address"] = cleanAddr.isEmpty ? "example.com" : cleanAddr
+            settingsDict["port"] = portVal
+            settingsDict["id"] = cleanSecret.isEmpty ? "00000000-0000-0000-0000-000000000000" : cleanSecret
+            settingsDict["encryption"] = cleanEnc.isEmpty ? "none" : cleanEnc
+            let activeFlow: String
             if !vlessFlow.isEmpty && network == .tcp && !tcpHeaderHttpEnabled && (security == .reality || security == .tls) {
                 settingsDict["flow"] = vlessFlow
+                activeFlow = vlessFlow
+            } else {
+                settingsDict.removeValue(forKey: "flow")
+                activeFlow = ""
             }
+            applyMultiplex(to: &settingsDict, activeFlow: activeFlow)
             root["settings"] = settingsDict
 
         case .vmess:
             root["protocol"] = "vmess"
-            root["settings"] = [
-                "address": cleanAddr.isEmpty ? "example.com" : cleanAddr,
-                "port": portVal,
-                "id": cleanSecret.isEmpty ? "00000000-0000-0000-0000-000000000000" : cleanSecret,
-                "security": vmessCipher.isEmpty ? "auto" : vmessCipher,
-            ]
+            var settingsDict = prevSettings
+            settingsDict.removeValue(forKey: "vnext")
+            settingsDict.removeValue(forKey: "alterId")
+            settingsDict["address"] = cleanAddr.isEmpty ? "example.com" : cleanAddr
+            settingsDict["port"] = portVal
+            settingsDict["id"] = cleanSecret.isEmpty ? "00000000-0000-0000-0000-000000000000" : cleanSecret
+            settingsDict["security"] = vmessCipher.isEmpty ? "auto" : vmessCipher
+            applyMultiplex(to: &settingsDict, activeFlow: "")
+            root["settings"] = settingsDict
 
         case .trojan:
             root["protocol"] = "trojan"
-            root["settings"] = [
-                "address": cleanAddr.isEmpty ? "example.com" : cleanAddr,
-                "port": portVal,
-                "password": cleanSecret.isEmpty ? "password" : cleanSecret,
-            ]
+            var settingsDict = prevSettings
+            settingsDict.removeValue(forKey: "servers")
+            settingsDict["address"] = cleanAddr.isEmpty ? "example.com" : cleanAddr
+            settingsDict["port"] = portVal
+            settingsDict["password"] = cleanSecret.isEmpty ? "password" : cleanSecret
+            root["settings"] = settingsDict
 
         case .shadowsocks:
             root["protocol"] = "shadowsocks"
-            var srv: [String: Any] = [
-                "address": cleanAddr.isEmpty ? "example.com" : cleanAddr,
-                "port": portVal,
-                "method": ssMethod,
-                "password": cleanSecret,
-            ]
-            if ssUoTEnabled {
-                srv["uot"] = true
-                srv["UoTVersion"] = ssUoTVersion
-            }
+            var srv = prevSettings
+            srv.removeValue(forKey: "servers")
+            srv.removeValue(forKey: "uot")
+            srv.removeValue(forKey: "UoTVersion")
+            srv["address"] = cleanAddr.isEmpty ? "example.com" : cleanAddr
+            srv["port"] = portVal
+            srv["method"] = ssMethod
+            srv["password"] = cleanSecret
             root["settings"] = srv
 
         case .hysteria2:
             root["protocol"] = "hysteria"
-            root["settings"] = [
-                "address": cleanAddr.isEmpty ? "example.com" : cleanAddr,
-                "port": portVal,
-                "version": 2,
-            ]
+            var settingsDict = prevSettings
+            settingsDict["address"] = cleanAddr.isEmpty ? "example.com" : cleanAddr
+            settingsDict["port"] = portVal
+            settingsDict["version"] = 2
+            root["settings"] = settingsDict
 
         case .masque:
             root["protocol"] = "masque"
@@ -1121,11 +1239,11 @@ private struct VisualOutboundDraft: Equatable {
                 .split(separator: ",")
                 .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
                 .filter { !$0.isEmpty }
-            root["settings"] = [
-                "address": cleanAddr.isEmpty ? (masqueWarpMode ? "engage.cloudflareclient.com" : "example.com") : cleanAddr,
-                "port": portVal,
-                "remoteDNS": dnsList.isEmpty ? ["1.1.1.1"] : dnsList,
-            ]
+            var settingsDict = prevSettings
+            settingsDict["address"] = cleanAddr.isEmpty ? (masqueWarpMode ? "engage.cloudflareclient.com" : "example.com") : cleanAddr
+            settingsDict["port"] = portVal
+            settingsDict["remoteDNS"] = dnsList.isEmpty ? ["1.1.1.1"] : dnsList
+            root["settings"] = settingsDict
 
         case .wireguard:
             root["protocol"] = "wireguard"
@@ -1136,16 +1254,20 @@ private struct VisualOutboundDraft: Equatable {
             let cleanHost = cleanAddr.isEmpty ? "engage.cloudflareclient.com" : cleanAddr
             let formattedHost = (cleanHost.contains(":") && !cleanHost.hasPrefix("[")) ? "[\(cleanHost)]" : cleanHost
 
-            var peer: [String: Any] = [
-                "publicKey": wgPeerPublicKey.trimmingCharacters(in: .whitespacesAndNewlines),
-                "endpoint": "\(formattedHost):\(portVal)",
-            ]
+            let prevPeers = (prevSettings["peers"] as? [[String: Any]]) ?? []
+            var peer: [String: Any] = prevPeers.first ?? [:]
+            peer["publicKey"] = wgPeerPublicKey.trimmingCharacters(in: .whitespacesAndNewlines)
+            peer["endpoint"] = "\(formattedHost):\(portVal)"
             let psk = wgPreSharedKey.trimmingCharacters(in: .whitespacesAndNewlines)
             if !psk.isEmpty {
                 peer["preSharedKey"] = psk
+            } else {
+                peer.removeValue(forKey: "preSharedKey")
             }
             if let ka = Int(wgKeepAliveText.trimmingCharacters(in: .whitespaces)), ka > 0 {
                 peer["keepAlive"] = ka
+            } else {
+                peer.removeValue(forKey: "keepAlive")
             }
             let allowed = wgAllowedIPs
                 .split(separator: ",")
@@ -1153,59 +1275,89 @@ private struct VisualOutboundDraft: Equatable {
                 .filter { !$0.isEmpty }
             if !allowed.isEmpty {
                 peer["allowedIPs"] = allowed
+            } else {
+                peer.removeValue(forKey: "allowedIPs")
             }
 
-            var wgSettings: [String: Any] = [
-                "secretKey": wgSecretKey.trimmingCharacters(in: .whitespacesAndNewlines),
-                "address": localIPs.isEmpty ? ["172.16.0.2/32"] : localIPs,
-                "peers": [peer],
-                "mtu": max(576, min(9000, Int(wgMTUText.trimmingCharacters(in: .whitespaces)) ?? 1420)),
-            ]
+            var allPeers: [[String: Any]] = [peer]
+            if prevPeers.count > 1 {
+                allPeers.append(contentsOf: prevPeers.dropFirst())
+            }
+
+            var wgSettings = prevSettings
+            wgSettings["secretKey"] = wgSecretKey.trimmingCharacters(in: .whitespacesAndNewlines)
+            wgSettings["address"] = localIPs.isEmpty ? ["172.16.0.2/32"] : localIPs
+            wgSettings["peers"] = allPeers
+            wgSettings["mtu"] = max(576, min(9000, Int(wgMTUText.trimmingCharacters(in: .whitespaces)) ?? 1420))
             let resNums = wgReservedText
                 .split(separator: ",")
                 .compactMap { Int($0.trimmingCharacters(in: .whitespaces)) }
             if resNums.count == 3 {
                 wgSettings["reserved"] = resNums
+            } else {
+                wgSettings.removeValue(forKey: "reserved")
             }
             root["settings"] = wgSettings
-            root.removeValue(forKey: "streamSettings")
-            root.removeValue(forKey: "mux")
+            let wgSockopt = buildUpdatedSockopt(includeTFO: false)
+            if !wgSockopt.isEmpty {
+                root["streamSettings"] = ["sockopt": wgSockopt]
+            } else {
+                root.removeValue(forKey: "streamSettings")
+            }
 
         case .socks:
             root["protocol"] = "socks"
-            var srv: [String: Any] = [
-                "address": cleanAddr.isEmpty ? "127.0.0.1" : cleanAddr,
-                "port": portVal,
-            ]
+            var srv = prevSettings
+            srv.removeValue(forKey: "servers")
+            srv["address"] = cleanAddr.isEmpty ? "127.0.0.1" : cleanAddr
+            srv["port"] = portVal
             let cleanUser = username.trimmingCharacters(in: .whitespacesAndNewlines)
             if !cleanUser.isEmpty || !cleanSecret.isEmpty {
                 srv["user"] = cleanUser
                 srv["pass"] = cleanSecret
+            } else {
+                srv.removeValue(forKey: "user")
+                srv.removeValue(forKey: "pass")
             }
             root["settings"] = srv
 
         case .http:
             root["protocol"] = "http"
-            var srv: [String: Any] = [
-                "address": cleanAddr.isEmpty ? "127.0.0.1" : cleanAddr,
-                "port": portVal,
-            ]
+            var srv = prevSettings
+            srv.removeValue(forKey: "servers")
+            srv["address"] = cleanAddr.isEmpty ? "127.0.0.1" : cleanAddr
+            srv["port"] = portVal
             let cleanUser = username.trimmingCharacters(in: .whitespacesAndNewlines)
             if !cleanUser.isEmpty || !cleanSecret.isEmpty {
                 srv["user"] = cleanUser
                 srv["pass"] = cleanSecret
+            } else {
+                srv.removeValue(forKey: "user")
+                srv.removeValue(forKey: "pass")
             }
             root["settings"] = srv
         }
 
-        // Build `streamSettings` & `mux` for non-WireGuard protocols (preserving unmodeled keys like udphop / custom plugins)
+        // Build `streamSettings` for non-WireGuard protocols (preserving unmodeled sub-keys while cleaning stale sibling transport/security keys)
         if proto != .wireguard {
-            let prevStream = (root["streamSettings"] as? [String: Any]) ?? [:]
             var stream: [String: Any] = prevStream
             let cleanSNI = serverName.trimmingCharacters(in: .whitespacesAndNewlines)
             let fallbackSNI = cleanAddr.isEmpty ? "example.com" : cleanAddr
 
+            func removeStaleTransportKeys(keeping activeKey: String?) {
+                let allTransportKeys = [
+                    "tcpSettings", "rawSettings", "wsSettings", "grpcSettings",
+                    "xhttpSettings", "splithttpSettings", "httpupgradeSettings",
+                    "kcpSettings", "hysteriaSettings", "masqueSettings",
+                ]
+                for tk in allTransportKeys where tk != activeKey {
+                    stream.removeValue(forKey: tk)
+                }
+            }
+
             if proto == .hysteria2 {
+                removeStaleTransportKeys(keeping: "hysteriaSettings")
+                stream.removeValue(forKey: "realitySettings")
                 stream["network"] = "hysteria"
                 stream["security"] = "tls"
                 var hySettings: [String: Any] = (prevStream["hysteriaSettings"] as? [String: Any]) ?? [:]
@@ -1246,8 +1398,17 @@ private struct VisualOutboundDraft: Equatable {
                     if !upBW.isEmpty { qp["brutalUp"] = upBW } else { qp.removeValue(forKey: "brutalUp") }
                     if !downBW.isEmpty { qp["brutalDown"] = downBW } else { qp.removeValue(forKey: "brutalDown") }
                     fm["quicParams"] = qp
-                } else {
-                    fm.removeValue(forKey: "quicParams")
+                } else if var qp = fm["quicParams"] as? [String: Any] {
+                    qp.removeValue(forKey: "brutalUp")
+                    qp.removeValue(forKey: "brutalDown")
+                    if (qp["congestion"] as? String) == "brutal" {
+                        qp.removeValue(forKey: "congestion")
+                    }
+                    if qp.isEmpty {
+                        fm.removeValue(forKey: "quicParams")
+                    } else {
+                        fm["quicParams"] = qp
+                    }
                 }
 
                 var existingUDPMasks = ((prevStream["finalmask"] as? [String: Any])?["udp"] as? [[String: Any]] ?? [])
@@ -1264,11 +1425,12 @@ private struct VisualOutboundDraft: Equatable {
                 }
                 let cleanHop = hy2HopPorts.trimmingCharacters(in: .whitespacesAndNewlines)
                 if !cleanHop.isEmpty {
+                    let cleanHopIv = hy2HopInterval.trimmingCharacters(in: .whitespacesAndNewlines).filter { $0.isNumber || $0 == "-" }
                     existingUDPMasks.append([
                         "type": "udphop",
                         "settings": [
                             "remotePorts": cleanHop,
-                            "interval": "30",
+                            "interval": cleanHopIv.isEmpty ? "30" : cleanHopIv,
                             "mode": "intervalLocal,intervalRemote",
                         ],
                     ])
@@ -1283,28 +1445,42 @@ private struct VisualOutboundDraft: Equatable {
                 } else {
                     stream.removeValue(forKey: "finalmask")
                 }
+                let hySockopt = buildUpdatedSockopt(includeTFO: false)
+                if !hySockopt.isEmpty {
+                    stream["sockopt"] = hySockopt
+                } else {
+                    stream.removeValue(forKey: "sockopt")
+                }
                 root["streamSettings"] = stream
-                root.removeValue(forKey: "mux")
             } else if proto == .masque {
+                removeStaleTransportKeys(keeping: "masqueSettings")
+                stream.removeValue(forKey: "realitySettings")
                 stream["network"] = "masque"
                 stream["security"] = "tls"
                 let defaultMasqueSNI = masqueWarpMode ? "consumer-masque.cloudflareclient.com" : fallbackSNI
-                var tls: [String: Any] = [
-                    "serverName": cleanSNI.isEmpty ? defaultMasqueSNI : cleanSNI,
-                    "alpn": ["h3"],
-                ]
+                var tls: [String: Any] = (prevStream["tlsSettings"] as? [String: Any]) ?? [:]
+                tls["serverName"] = cleanSNI.isEmpty ? defaultMasqueSNI : cleanSNI
+                tls["alpn"] = ["h3"]
                 let pinned = pinnedCertSha256.trimmingCharacters(in: .whitespacesAndNewlines)
                 if !pinned.isEmpty {
                     tls["pinnedPeerCertSha256"] = pinned
+                } else {
+                    tls.removeValue(forKey: "pinnedPeerCertSha256")
                 }
                 let vcn = verifyCertByName.trimmingCharacters(in: .whitespacesAndNewlines)
                 if !vcn.isEmpty {
                     tls["verifyPeerCertByName"] = vcn
+                } else {
+                    tls.removeValue(forKey: "verifyPeerCertByName")
                 }
                 stream["tlsSettings"] = tls
 
-                var mq: [String: Any] = [:]
+                var mq: [String: Any] = (prevStream["masqueSettings"] as? [String: Any]) ?? [:]
                 if masqueWarpMode {
+                    mq.removeValue(forKey: "user")
+                    mq.removeValue(forKey: "pass")
+                    mq.removeValue(forKey: "host")
+                    mq.removeValue(forKey: "path")
                     let localIPs = wgLocalAddresses
                         .split(separator: ",")
                         .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
@@ -1315,6 +1491,7 @@ private struct VisualOutboundDraft: Equatable {
                         "address": localIPs.isEmpty ? ["172.16.0.2/32"] : localIPs,
                     ]
                 } else {
+                    mq.removeValue(forKey: "warp")
                     let cleanHost = wsOrHttpHost.trimmingCharacters(in: .whitespacesAndNewlines)
                     mq["host"] = cleanHost.isEmpty ? (cleanSNI.isEmpty ? fallbackSNI : cleanSNI) : cleanHost
                     let cleanPath = masquePath.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -1322,33 +1499,31 @@ private struct VisualOutboundDraft: Equatable {
                     let cleanUser = username.trimmingCharacters(in: .whitespacesAndNewlines)
                     if !cleanUser.isEmpty {
                         mq["user"] = cleanUser
+                    } else {
+                        mq.removeValue(forKey: "user")
                     }
                     if !cleanSecret.isEmpty {
                         mq["pass"] = cleanSecret
+                    } else {
+                        mq.removeValue(forKey: "pass")
                     }
                 }
                 stream["masqueSettings"] = mq
+                let mqSockopt = buildUpdatedSockopt(includeTFO: false)
+                if !mqSockopt.isEmpty {
+                    stream["sockopt"] = mqSockopt
+                } else {
+                    stream.removeValue(forKey: "sockopt")
+                }
                 root["streamSettings"] = stream
-                root.removeValue(forKey: "mux")
             } else {
-                let prevNet = ((prevStream["network"] as? String) ?? "tcp").lowercased()
-                let prevSec = ((prevStream["security"] as? String) ?? "none").lowercased()
-                let preserveExistingPluginStream = !proto.usesStandardStreamTransport
-                    && proto != .http
-                    && (prevNet != "tcp" || (prevSec != "none" && !prevSec.isEmpty))
-
-                let effectiveNetwork: VisualTransportNetwork = preserveExistingPluginStream
-                    ? (VisualTransportNetwork(rawValue: prevNet) ?? .tcp)
-                    : (proto.usesStandardStreamTransport ? network : .tcp)
+                let effectiveNetwork: VisualTransportNetwork = proto.usesStandardStreamTransport ? network : .tcp
                 let effectiveSecurity: VisualTransportSecurity = {
-                    if preserveExistingPluginStream {
-                        return VisualTransportSecurity(rawValue: prevSec) ?? .none
-                    }
-                    if proto == .shadowsocks || proto == .socks {
-                        return .none
-                    }
-                    if proto == .http {
+                    if proto == .http || proto == .socks {
                         return security == .tls ? .tls : .none
+                    }
+                    if security == .reality && (!effectiveNetwork.supportsReality || proto == .shadowsocks) {
+                        return .tls
                     }
                     return security
                 }()
@@ -1361,72 +1536,141 @@ private struct VisualOutboundDraft: Equatable {
 
                 switch effectiveNetwork {
                 case .tcp:
+                    removeStaleTransportKeys(keeping: tcpHeaderHttpEnabled ? "tcpSettings" : nil)
                     if tcpHeaderHttpEnabled && proto.usesStandardStreamTransport {
+                        var tcp = (prevStream["tcpSettings"] as? [String: Any]) ?? (prevStream["rawSettings"] as? [String: Any]) ?? [:]
                         var reqDict: [String: Any] = ["path": [cleanPath]]
                         if !cleanHost.isEmpty {
                             reqDict["headers"] = ["Host": [cleanHost]]
                         }
-                        stream["tcpSettings"] = [
-                            "header": [
-                                "type": "http",
-                                "request": reqDict,
-                            ]
+                        tcp["header"] = [
+                            "type": "http",
+                            "request": reqDict,
                         ]
+                        stream["tcpSettings"] = tcp
                     }
                 case .ws:
-                    var ws: [String: Any] = ["path": cleanPath]
+                    removeStaleTransportKeys(keeping: "wsSettings")
+                    var ws = (prevStream["wsSettings"] as? [String: Any]) ?? [:]
+                    ws["path"] = cleanPath
                     if !cleanHost.isEmpty {
                         ws["host"] = cleanHost
+                    } else {
+                        ws.removeValue(forKey: "host")
                     }
                     stream["wsSettings"] = ws
                 case .grpc:
-                    var grpc: [String: Any] = [
-                        "serviceName": grpcServiceName.trimmingCharacters(in: .whitespacesAndNewlines),
-                        "multiMode": grpcMultiMode,
-                    ]
+                    removeStaleTransportKeys(keeping: "grpcSettings")
+                    var grpc = (prevStream["grpcSettings"] as? [String: Any]) ?? [:]
+                    grpc["serviceName"] = grpcServiceName.trimmingCharacters(in: .whitespacesAndNewlines)
+                    grpc["multiMode"] = grpcMultiMode
                     let cleanAuth = grpcAuthority.trimmingCharacters(in: .whitespacesAndNewlines)
                     if !cleanAuth.isEmpty {
                         grpc["authority"] = cleanAuth
+                    } else {
+                        grpc.removeValue(forKey: "authority")
                     }
                     stream["grpcSettings"] = grpc
                 case .xhttp:
-                    var xh: [String: Any] = [
-                        "path": cleanPath,
-                        "mode": xhttpMode.isEmpty ? "auto" : xhttpMode,
-                    ]
-                    if !cleanHost.isEmpty { xh["host"] = cleanHost }
+                    removeStaleTransportKeys(keeping: "xhttpSettings")
+                    var xh = (prevStream["xhttpSettings"] as? [String: Any]) ?? (prevStream["splithttpSettings"] as? [String: Any]) ?? [:]
+                    xh["path"] = cleanPath
+                    xh["mode"] = xhttpMode.isEmpty ? "auto" : xhttpMode
+                    if !cleanHost.isEmpty {
+                        xh["host"] = cleanHost
+                    } else {
+                        xh.removeValue(forKey: "host")
+                    }
+                    let extraRaw = xhttpExtraJSON.trimmingCharacters(in: .whitespacesAndNewlines)
+                    if !extraRaw.isEmpty,
+                       let extraData = extraRaw.data(using: .utf8),
+                       let extraObj = (try? JSONSerialization.jsonObject(with: extraData)) as? [String: Any] {
+                        xh["extra"] = extraObj
+                    } else {
+                        xh.removeValue(forKey: "extra")
+                    }
                     stream["xhttpSettings"] = xh
                 case .httpupgrade:
-                    var hu: [String: Any] = ["path": cleanPath]
-                    if !cleanHost.isEmpty { hu["host"] = cleanHost }
+                    removeStaleTransportKeys(keeping: "httpupgradeSettings")
+                    var hu = (prevStream["httpupgradeSettings"] as? [String: Any]) ?? [:]
+                    hu["path"] = cleanPath
+                    if !cleanHost.isEmpty {
+                        hu["host"] = cleanHost
+                    } else {
+                        hu.removeValue(forKey: "host")
+                    }
                     stream["httpupgradeSettings"] = hu
                 case .kcp:
-                    var kcp: [String: Any] = [
-                        "mtu": max(576, min(1460, Int(kcpMTUText.trimmingCharacters(in: .whitespaces)) ?? 1350)),
-                        "tti": 50,
-                        "uplinkCapacity": max(1, Int(kcpUpCapText.trimmingCharacters(in: .whitespaces)) ?? 5),
-                        "downlinkCapacity": max(1, Int(kcpDownCapText.trimmingCharacters(in: .whitespaces)) ?? 20),
-                        "congestion": kcpCongestion,
-                        "header": ["type": kcpHeaderType.isEmpty ? "none" : kcpHeaderType],
-                    ]
+                    removeStaleTransportKeys(keeping: "kcpSettings")
+                    var kcp = (prevStream["kcpSettings"] as? [String: Any]) ?? [:]
+                    kcp["mtu"] = max(576, min(1460, Int(kcpMTUText.trimmingCharacters(in: .whitespaces)) ?? 1350))
+                    if kcp["tti"] == nil { kcp["tti"] = 50 }
+                    kcp["uplinkCapacity"] = max(1, Int(kcpUpCapText.trimmingCharacters(in: .whitespaces)) ?? 5)
+                    kcp["downlinkCapacity"] = max(1, Int(kcpDownCapText.trimmingCharacters(in: .whitespaces)) ?? 20)
+                    // Strip deprecated keys ignored by Xray v26.12.31 `KCPConfig`
+                    kcp.removeValue(forKey: "congestion")
+                    kcp.removeValue(forKey: "header")
+                    kcp.removeValue(forKey: "seed")
+                    stream["kcpSettings"] = kcp
+
+                    var fm = (stream["finalmask"] as? [String: Any]) ?? [:]
+                    var udpMasks = ((fm["udp"] as? [[String: Any]]) ?? []).filter {
+                        (($0["type"] as? String) ?? "").lowercased() != "mkcp-legacy"
+                    }
+                    let hdrType = kcpHeaderType.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+                    if !hdrType.isEmpty && hdrType != "none" {
+                        let mappedHdr = (hdrType == "wechat-video") ? "wechat" : hdrType
+                        var hdrSettings: [String: Any] = ["header": mappedHdr]
+                        if mappedHdr == "dns" && !cleanHost.isEmpty {
+                            hdrSettings["value"] = cleanHost
+                        }
+                        udpMasks.append(["type": "mkcp-legacy", "settings": hdrSettings])
+                    }
                     let cleanSeed = kcpSeed.trimmingCharacters(in: .whitespacesAndNewlines)
                     if !cleanSeed.isEmpty {
-                        kcp["seed"] = cleanSeed
+                        udpMasks.append(["type": "mkcp-legacy", "settings": ["value": cleanSeed]])
                     }
-                    stream["kcpSettings"] = kcp
+                    if !udpMasks.isEmpty {
+                        fm["udp"] = udpMasks
+                        stream["finalmask"] = fm
+                    } else {
+                        fm.removeValue(forKey: "udp")
+                        if fm.isEmpty {
+                            stream.removeValue(forKey: "finalmask")
+                        } else {
+                            stream["finalmask"] = fm
+                        }
+                    }
+                }
+
+                // If switched away from mKCP, remove any leftover `mkcp-legacy` UDP finalmasks
+                if effectiveNetwork != .kcp, var fm = stream["finalmask"] as? [String: Any], let udpArr = fm["udp"] as? [[String: Any]] {
+                    let filtered = udpArr.filter { (($0["type"] as? String) ?? "").lowercased() != "mkcp-legacy" }
+                    if filtered.isEmpty {
+                        fm.removeValue(forKey: "udp")
+                    } else {
+                        fm["udp"] = filtered
+                    }
+                    if fm.isEmpty {
+                        stream.removeValue(forKey: "finalmask")
+                    } else {
+                        stream["finalmask"] = fm
+                    }
                 }
 
                 stream["security"] = effectiveSecurity.rawValue
                 switch effectiveSecurity {
                 case .none:
-                    break
+                    stream.removeValue(forKey: "tlsSettings")
+                    stream.removeValue(forKey: "realitySettings")
                 case .tls:
+                    stream.removeValue(forKey: "realitySettings")
                     var tls: [String: Any] = (prevStream["tlsSettings"] as? [String: Any]) ?? [:]
                     tls["serverName"] = cleanSNI.isEmpty ? fallbackSNI : cleanSNI
                     tls.removeValue(forKey: "allowInsecure")
                     if !fingerprint.isEmpty && proto != .http {
                         tls["fingerprint"] = fingerprint
-                    } else if proto == .http {
+                    } else {
                         tls.removeValue(forKey: "fingerprint")
                     }
                     let alpnItems = alpnText
@@ -1459,57 +1703,43 @@ private struct VisualOutboundDraft: Equatable {
                     stream["tlsSettings"] = tls
 
                 case .reality:
+                    stream.removeValue(forKey: "tlsSettings")
                     let cleanPubKey = realityPublicKey.trimmingCharacters(in: .whitespacesAndNewlines)
-                    var reality: [String: Any] = [
-                        "serverName": cleanSNI.isEmpty ? fallbackSNI : cleanSNI,
-                        "fingerprint": fingerprint.isEmpty ? "chrome" : fingerprint,
-                        "password": cleanPubKey,
-                        "shortId": realityShortId.trimmingCharacters(in: .whitespacesAndNewlines),
-                        "spiderX": realitySpiderX.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-                            ? "/"
-                            : realitySpiderX.trimmingCharacters(in: .whitespacesAndNewlines),
-                    ]
+                    var reality: [String: Any] = (prevStream["realitySettings"] as? [String: Any]) ?? [:]
+                    reality.removeValue(forKey: "publicKey")
+                    reality["serverName"] = cleanSNI.isEmpty ? fallbackSNI : cleanSNI
+                    reality["fingerprint"] = fingerprint.isEmpty ? "chrome" : fingerprint
+                    reality["password"] = cleanPubKey
+                    reality["shortId"] = realityShortId.trimmingCharacters(in: .whitespacesAndNewlines)
+                    let rawSpider = realitySpiderX.trimmingCharacters(in: .whitespacesAndNewlines)
+                    reality["spiderX"] = rawSpider.isEmpty ? "/" : (rawSpider.hasPrefix("/") ? rawSpider : "/\(rawSpider)")
                     let mldsa = realityMldsa65Verify.trimmingCharacters(in: .whitespacesAndNewlines)
                     if !mldsa.isEmpty {
                         reality["mldsa65Verify"] = mldsa
+                    } else {
+                        reality.removeValue(forKey: "mldsa65Verify")
                     }
                     stream["realitySettings"] = reality
                 }
 
-                var sockopt: [String: Any] = [:]
-                if tcpFastOpen {
-                    sockopt["tcpFastOpen"] = true
-                }
-                if !domainStrategy.isEmpty && domainStrategy != "AsIs" {
-                    sockopt["domainStrategy"] = domainStrategy
-                }
-                let cleanDialer = dialerProxyTag.trimmingCharacters(in: .whitespacesAndNewlines)
-                if !cleanDialer.isEmpty {
-                    sockopt["dialerProxy"] = cleanDialer
-                }
+                let sockopt = buildUpdatedSockopt(includeTFO: effectiveNetwork != .kcp)
                 if !sockopt.isEmpty {
                     stream["sockopt"] = sockopt
+                } else {
+                    stream.removeValue(forKey: "sockopt")
                 }
 
+                let hasFinalmask = (stream["finalmask"] as? [String: Any])?.isEmpty == false
                 let shouldOmitDefaultStream = (proto == .shadowsocks || proto == .socks || proto == .http)
                     && effectiveNetwork == .tcp
+                    && !tcpHeaderHttpEnabled
                     && effectiveSecurity == .none
                     && sockopt.isEmpty
+                    && !hasFinalmask
                 if shouldOmitDefaultStream {
                     root.removeValue(forKey: "streamSettings")
                 } else {
                     root["streamSettings"] = stream
-                }
-
-                if muxEnabled && proto.supportsMuxAndStreamSockopt {
-                    root["mux"] = [
-                        "enabled": true,
-                        "concurrency": max(1, min(128, Int(muxConcurrencyText.trimmingCharacters(in: .whitespaces)) ?? 8)),
-                        "xudpConcurrency": max(1, min(128, Int(muxXudpConcurrencyText.trimmingCharacters(in: .whitespaces)) ?? 16)),
-                        "xudpProxyUDP443": muxUdp443Policy,
-                    ]
-                } else {
-                    root.removeValue(forKey: "mux")
                 }
             }
         }
@@ -1792,11 +2022,11 @@ struct ServerDetailSheet: View {
                 if isAdvancedTier {
                     wireguardAdvancedSection
                 }
-            } else if visualDraft.proto == .http {
+            } else if visualDraft.proto == .http || visualDraft.proto == .socks {
                 httpTlsSection
             }
 
-            if isAdvancedTier && visualDraft.proto.supportsMuxAndStreamSockopt {
+            if isAdvancedTier {
                 muxAndDialerAdvancedSection
             }
 
@@ -2195,21 +2425,6 @@ struct ServerDetailSheet: View {
                     .pickerStyle(.menu)
                     .fixedSize()
                 }
-
-                SurfaceDivider(leadingInset: 0)
-                GuidedInputRow(
-                    title: "额外 ID (AlterId)",
-                    placeholder: "0",
-                    text: $visualDraft.vmessAlterIdText,
-                    monospaced: true,
-                    keyboard: .number,
-                    help: FieldHelpSpec(
-                        title: "VMess AlterId",
-                        meaning: "现代 VMess AEAD 标准固定为 0；仅极少数早期遗留服务端可能设置大于 0 的数值。",
-                        example: "0",
-                        nextStep: "除非服务端明确要求非 0 值，否则请保持为 0。"
-                    )
-                )
             }
 
         case .trojan:
@@ -2271,21 +2486,6 @@ struct ServerDetailSheet: View {
                 }
             }
 
-            if isAdvancedTier {
-                SurfaceDivider(leadingInset: 0)
-                GuidedToggleRow(
-                    title: "UDP over TCP (UoT)",
-                    subtitle: "将 UDP 流量封装在 TCP 隧道内传输",
-                    isOn: $visualDraft.ssUoTEnabled,
-                    help: FieldHelpSpec(
-                        title: "Shadowsocks UDP over TCP",
-                        meaning: "当服务端防火墙或运营商限制原生 UDP 端口时，通过 TCP 隧道承载 DNS、语音与游戏 UDP 数据包。",
-                        example: "服务端开启 UDP over TCP (UoT) 支持时启用",
-                        nextStep: "若服务端未开启 UoT 支持，请保持关闭。"
-                    )
-                )
-            }
-
         case .hysteria2:
             GuidedInputRow(
                 title: "认证密码",
@@ -2320,26 +2520,38 @@ struct ServerDetailSheet: View {
 
             if visualDraft.masqueWarpMode {
                 GuidedInputRow(
-                    title: "WARP 本机私钥",
-                    placeholder: "Base64 客户端 Private Key",
+                    title: "WARP P-256 私钥",
+                    placeholder: "ECDSA P-256 私钥 (PKCS#8 / SEC1 Base64 或 PEM)",
                     text: $visualDraft.wgSecretKey,
-                    monospaced: true
+                    monospaced: true,
+                    help: FieldHelpSpec(
+                        title: "Cloudflare WARP MASQUE 客户端私钥",
+                        meaning: "MASQUE WARP 使用 ECDSA P-256 mTLS 客户端私钥（PKCS#8 或 SEC1 DER Base64 / PEM 格式），不同于 WireGuard Curve25519 私钥。",
+                        example: "MIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQg...",
+                        nextStep: "请填入 WARP 注册生成的 ECDSA P-256 客户端私钥。"
+                    )
                 ) {
                     miniInlineActionPill(title: "填入端点") {
                         if visualDraft.address.trimmingCharacters(in: .whitespaces).isEmpty {
                             visualDraft.address = "engage.cloudflareclient.com"
                         }
-                        if visualDraft.wgPeerPublicKey.trimmingCharacters(in: .whitespaces).isEmpty {
-                            visualDraft.wgPeerPublicKey = "bmXOC+F1FxEMF9dyiK2H5/1SUtzH0JuVo51h2wPfgyo="
+                        if visualDraft.portText.trimmingCharacters(in: .whitespaces).isEmpty {
+                            visualDraft.portText = "443"
                         }
                     }
                 }
                 SurfaceDivider(leadingInset: 0)
                 GuidedInputRow(
-                    title: "WARP 服务端公钥",
-                    placeholder: "bmXOC+F1FxEMF9dyiK2H5/1SUtzH0JuVo51h2wPfgyo=",
+                    title: "WARP P-256 公钥",
+                    placeholder: "ECDSA P-256 服务端公钥 (PKIX Base64 或 PEM)",
                     text: $visualDraft.wgPeerPublicKey,
-                    monospaced: true
+                    monospaced: true,
+                    help: FieldHelpSpec(
+                        title: "Cloudflare WARP MASQUE 服务端公钥",
+                        meaning: "Cloudflare MASQUE 网关的 ECDSA P-256 PKIX 公钥（DER Base64 或 PEM 格式）。",
+                        example: "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE...",
+                        nextStep: "请填入 WARP MASQUE 配置中的 PKIX P-256 公钥。"
+                    )
                 )
                 SurfaceDivider(leadingInset: 0)
                 GuidedInputRow(
@@ -2572,6 +2784,19 @@ struct ServerDetailSheet: View {
                         .pickerStyle(.menu)
                         .fixedSize()
                     }
+                    SurfaceDivider(leadingInset: 0)
+                    GuidedInputRow(
+                        title: "Extra 扩展参数 (JSON)",
+                        placeholder: "选填，如 {\"xmux\":{\"maxConcurrency\":\"16-32\"}}",
+                        text: $visualDraft.xhttpExtraJSON,
+                        monospaced: true,
+                        help: FieldHelpSpec(
+                            title: "XHTTP Extra JSON (xmux / downloadSettings)",
+                            meaning: "原生支持 Xray v26 xhttpSettings.extra 全部高级参数（包括 xmux 连接池、上下行分离 downloadSettings、xPaddingBytes 等）。",
+                            example: "{\"xmux\":{\"maxConcurrency\":\"16-32\"}}",
+                            nextStep: "无特殊调优需求时留空即可。"
+                        )
+                    )
                 }
 
             case .grpc:
@@ -2679,12 +2904,12 @@ struct ServerDetailSheet: View {
                         monospaced: true,
                         keyboard: .number
                     )
-                    SurfaceDivider(leadingInset: 0)
-                    GuidedToggleRow(
-                        title: "mKCP 拥塞控制",
-                        isOn: $visualDraft.kcpCongestion
-                    )
                 }
+            }
+        }
+        .onChange(of: visualDraft.network) { _, newNet in
+            if (!newNet.supportsReality || visualDraft.proto == .shadowsocks) && visualDraft.security == .reality {
+                visualDraft.security = .tls
             }
         }
     }
@@ -2692,10 +2917,14 @@ struct ServerDetailSheet: View {
     // MARK: - Section 4: Stream Security (TLS / Reality)
 
     private var streamSecuritySection: some View {
-        SurfaceGroup(title: "TLS / Reality 传输安全") {
+        let allowedSecurities: [VisualTransportSecurity] = (visualDraft.network.supportsReality && visualDraft.proto != .shadowsocks)
+            ? VisualTransportSecurity.allCases
+            : [.tls, .none]
+
+        return SurfaceGroup(title: "TLS / Reality 传输安全") {
             GuidedSegmentedOptionRow(
                 title: "安全层",
-                items: VisualTransportSecurity.allCases.map { sec in
+                items: allowedSecurities.map { sec in
                     .init(value: sec, title: sec.displayTitle)
                 },
                 selection: $visualDraft.security,
@@ -2980,6 +3209,16 @@ struct ServerDetailSheet: View {
                     )
                 )
 
+                if !visualDraft.hy2HopPorts.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    SurfaceDivider(leadingInset: 0)
+                    GuidedInputRow(
+                        title: "跳跃间隔 (秒)",
+                        placeholder: "30 或 20-40",
+                        text: $visualDraft.hy2HopInterval,
+                        monospaced: true
+                    )
+                }
+
                 SurfaceDivider(leadingInset: 0)
                 GuidedInputRow(
                     title: "ALPN",
@@ -3061,26 +3300,29 @@ struct ServerDetailSheet: View {
     }
 
     private var httpTlsSection: some View {
-        SurfaceGroup(title: "HTTPS 代理加密") {
+        let isSocks = visualDraft.proto == .socks
+        return SurfaceGroup(title: isSocks ? "SOCKS5 TLS 传输加密" : "HTTPS 代理加密") {
             GuidedToggleRow(
-                title: "启用 HTTPS (TLS 加密)",
-                subtitle: "连接基于 TLS 加密的 HTTPS 代理服务器",
+                title: isSocks ? "启用 SOCKS5 over TLS" : "启用 HTTPS (TLS 加密)",
+                subtitle: isSocks ? "在外层包裹 TLS 加密传输 SOCKS5 流量" : "连接基于 TLS 加密的 HTTPS 代理服务器",
                 isOn: Binding(
                     get: { visualDraft.security == .tls },
                     set: { enabled in
                         visualDraft.security = enabled ? .tls : .none
-                        if enabled && visualDraft.portText == "8080" {
-                            visualDraft.portText = "443"
-                        } else if !enabled && visualDraft.portText == "443" {
-                            visualDraft.portText = "8080"
+                        if !isSocks {
+                            if enabled && visualDraft.portText == "8080" {
+                                visualDraft.portText = "443"
+                            } else if !enabled && visualDraft.portText == "443" {
+                                visualDraft.portText = "8080"
+                            }
                         }
                     }
                 ),
                 help: FieldHelpSpec(
-                    title: "HTTP vs HTTPS 代理",
-                    meaning: "普通 HTTP 代理为明文连接（常用于局域网）；公网 HTTPS 代理外层包裹了 TLS 加密。",
-                    example: "公网代理建议开启 HTTPS",
-                    nextStep: "根据您的代理服务器是 http:// 还是 https:// 来选择开关。"
+                    title: isSocks ? "SOCKS5 over TLS" : "HTTP vs HTTPS 代理",
+                    meaning: isSocks ? "标准明文 SOCKS5 适合局域网；公网部署的加密 SOCKS5 服务需开启 TLS 安全层。" : "普通 HTTP 代理为明文连接（常用于局域网）；公网 HTTPS 代理外层包裹了 TLS 加密。",
+                    example: "公网代理建议开启 TLS",
+                    nextStep: "根据服务端是否开启了 TLS 证书监听选择开关。"
                 )
             )
 
@@ -3092,6 +3334,10 @@ struct ServerDetailSheet: View {
                     text: $visualDraft.serverName,
                     monospaced: true
                 )
+                if isSocks {
+                    SurfaceDivider(leadingInset: 0)
+                    utlsFingerprintPickerRow
+                }
                 SurfaceDivider(leadingInset: 0)
                 GuidedInputRow(
                     title: "证书 SHA256 指纹",
@@ -3106,64 +3352,76 @@ struct ServerDetailSheet: View {
     // MARK: - Section 5: Universal Advanced Mux & Socket Options
 
     private var muxAndDialerAdvancedSection: some View {
-        SurfaceGroup(title: "多路复用与网络调优") {
-            GuidedToggleRow(
-                title: "Mux.Cool 多路复用",
-                subtitle: "在单条物理连接上并发承载多路子请求，降低握手延迟",
-                isOn: $visualDraft.muxEnabled,
-                help: FieldHelpSpec(
-                    title: "Mux / XUDP 多路复用",
-                    meaning: "将多次零散的网页或 UDP 请求合并复用在同一条代理长连接上。注意：使用 VLESS XTLS-Vision 时建议关闭 Mux（或仅用于 XUDP）。",
-                    example: "WS / Trojan 可按需开启；Reality Vision 建议关闭",
-                    nextStep: "不确定时保持关闭即可。"
-                )
-            )
+        let isVisionFlow = visualDraft.proto == .vless
+            && !visualDraft.vlessFlow.isEmpty
+            && visualDraft.network == .tcp
+            && !visualDraft.tcpHeaderHttpEnabled
+            && (visualDraft.security == .reality || visualDraft.security == .tls)
 
-            if visualDraft.muxEnabled {
-                SurfaceDivider(leadingInset: 0)
-                GuidedInputRow(
-                    title: "TCP 最大并发流",
-                    placeholder: "8",
-                    text: $visualDraft.muxConcurrencyText,
-                    monospaced: true,
-                    keyboard: .number
+        return SurfaceGroup(title: "多路复用与网络调优") {
+            if visualDraft.proto.supportsNativeMultiplex {
+                GuidedToggleRow(
+                    title: "Multiplex / XUDP 多路复用",
+                    subtitle: isVisionFlow ? "XTLS-Vision 下自动仅对 XUDP (UDP) 启用复用" : "在单条物理连接上并发承载多路子请求，降低握手延迟",
+                    isOn: $visualDraft.muxEnabled,
+                    help: FieldHelpSpec(
+                        title: "Xray v26 Multiplex / XUDP 多路复用",
+                        meaning: "对应 Xray v26 settings.multiplex 参数：将多次并发请求或 XUDP 数据包合并复用。当启用 xtls-rprx-vision 时自动遵循官方规范仅启用 XUDP 复用。",
+                        example: "WS / gRPC 可按需开启；Reality Vision 下仅复用 UDP",
+                        nextStep: "不确定时保持关闭即可。"
+                    )
                 )
-                SurfaceDivider(leadingInset: 0)
-                GuidedInputRow(
-                    title: "XUDP 最大并发流",
-                    placeholder: "16",
-                    text: $visualDraft.muxXudpConcurrencyText,
-                    monospaced: true,
-                    keyboard: .number
-                )
-                SurfaceDivider(leadingInset: 0)
-                GuidedPickerRow(title: "UDP/443 (QUIC) 策略") {
-                    Picker("QUIC", selection: $visualDraft.muxUdp443Policy) {
-                        ForEach(VisualOutboundDraft.muxQuicPolicies, id: \.self) { p in
-                            Text(p).tag(p)
-                        }
+
+                if visualDraft.muxEnabled {
+                    if !isVisionFlow {
+                        SurfaceDivider(leadingInset: 0)
+                        GuidedInputRow(
+                            title: "TCP 最大并发内层流",
+                            placeholder: "8",
+                            text: $visualDraft.muxConcurrencyText,
+                            monospaced: true,
+                            keyboard: .number
+                        )
                     }
-                    .labelsHidden()
-                    .pickerStyle(.menu)
-                    .fixedSize()
+                    SurfaceDivider(leadingInset: 0)
+                    GuidedInputRow(
+                        title: "XUDP 最大并发流",
+                        placeholder: "16",
+                        text: $visualDraft.muxXudpConcurrencyText,
+                        monospaced: true,
+                        keyboard: .number
+                    )
+                    SurfaceDivider(leadingInset: 0)
+                    GuidedPickerRow(title: "UDP/443 (QUIC) 策略") {
+                        Picker("QUIC", selection: $visualDraft.muxUdp443Policy) {
+                            ForEach(VisualOutboundDraft.muxQuicPolicies, id: \.self) { p in
+                                Text(p).tag(p)
+                            }
+                        }
+                        .labelsHidden()
+                        .pickerStyle(.menu)
+                        .fixedSize()
+                    }
                 }
+
+                SurfaceDivider(leadingInset: 0)
             }
 
-            SurfaceDivider(leadingInset: 0)
-
-            GuidedToggleRow(
-                title: "TCP Fast Open (快速握手)",
-                subtitle: "缩短首次 TCP 建连往返耗时",
-                isOn: $visualDraft.tcpFastOpen,
-                help: FieldHelpSpec(
-                    title: "TCP Fast Open (TFO)",
-                    meaning: "在 TCP 三次握手的 SYN 包中直接携带首包数据，可节省 1 个 RTT 握手时间（需服务端内核同样开启 TFO）。",
-                    example: "默认关闭",
-                    nextStep: "若开启后部分网络无法建连，请关闭此项。"
+            if visualDraft.proto.supportsTCPFastOpen && visualDraft.network != .kcp {
+                GuidedToggleRow(
+                    title: "TCP Fast Open (快速握手)",
+                    subtitle: "缩短首次 TCP 建连往返耗时",
+                    isOn: $visualDraft.tcpFastOpen,
+                    help: FieldHelpSpec(
+                        title: "TCP Fast Open (TFO)",
+                        meaning: "在 TCP 三次握手的 SYN 包中直接携带首包数据，可节省 1 个 RTT 握手时间（需服务端内核同样开启 TFO）。",
+                        example: "默认关闭",
+                        nextStep: "若开启后部分网络无法建连，请关闭此项。"
+                    )
                 )
-            )
 
-            SurfaceDivider(leadingInset: 0)
+                SurfaceDivider(leadingInset: 0)
+            }
 
             GuidedPickerRow(
                 title: "目标域名解析策略",
@@ -3448,6 +3706,31 @@ struct ServerDetailSheet: View {
                             isOn: $extraSpec.zeroRTTHandshake
                         )
                         SurfaceDivider(leadingInset: 0)
+                        GuidedInputRow(
+                            title: "ALPN",
+                            placeholder: "h3",
+                            text: Binding(
+                                get: { extraSpec.alpn.joined(separator: ",") },
+                                set: { raw in
+                                    let list = raw.split(separator: ",").map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
+                                    extraSpec.alpn = list.isEmpty ? ["h3"] : list
+                                }
+                            ),
+                            monospaced: true
+                        )
+                        SurfaceDivider(leadingInset: 0)
+                        GuidedInputRow(
+                            title: "心跳保活间隔",
+                            placeholder: "10s（留空默认 10s）",
+                            text: $extraSpec.tuicHeartbeat,
+                            monospaced: true
+                        )
+                        SurfaceDivider(leadingInset: 0)
+                        GuidedToggleRow(
+                            title: "禁止发送 SNI (disable_sni)",
+                            isOn: $extraSpec.disableSNI
+                        )
+                        SurfaceDivider(leadingInset: 0)
                         GuidedToggleRow(
                             title: "跳过 TLS 证书验证",
                             subtitle: "仅自签测试证书需要开启",
@@ -3473,7 +3756,7 @@ struct ServerDetailSheet: View {
                         SurfaceDivider(leadingInset: 0)
                         GuidedPickerRow(title: "uTLS 浏览器指纹") {
                             Picker("uTLS", selection: $extraSpec.utlsFingerprint) {
-                                ForEach(["chrome", "safari", "ios", "firefox", "edge", "random", ""], id: \.self) { fp in
+                                ForEach(["chrome", "safari", "ios", "firefox", "edge", "auto", "random", ""], id: \.self) { fp in
                                     Text(fp.isEmpty ? tr("系统默认") : fp).tag(fp)
                                 }
                             }
@@ -3509,6 +3792,11 @@ struct ServerDetailSheet: View {
                         )
                         SurfaceDivider(leadingInset: 0)
                         GuidedToggleRow(
+                            title: "禁止发送 SNI (disable_sni)",
+                            isOn: $extraSpec.disableSNI
+                        )
+                        SurfaceDivider(leadingInset: 0)
+                        GuidedToggleRow(
                             title: "跳过 TLS 证书验证",
                             isOn: $extraSpec.skipCertVerify
                         )
@@ -3523,7 +3811,7 @@ struct ServerDetailSheet: View {
                     )
                     SurfaceDivider(leadingInset: 0)
                     GuidedSegmentedOptionRow(
-                        title: "认证方式",
+                        title: "主要认证方式",
                         items: [
                             .init(value: false, title: tr("密码登录")),
                             .init(value: true, title: tr("PEM 私钥")),
@@ -3564,6 +3852,13 @@ struct ServerDetailSheet: View {
                                 text: $extraSpec.sshPrivateKeyPassphrase,
                                 monospaced: true
                             )
+                            SurfaceDivider(leadingInset: 0)
+                            GuidedInputRow(
+                                title: "附加登录密码 (双因子选填)",
+                                placeholder: "选填，服务端要求公钥+密码双认证时填写",
+                                text: $extraSpec.password,
+                                monospaced: true
+                            )
                         }
                     } else {
                         GuidedInputRow(
@@ -3576,6 +3871,21 @@ struct ServerDetailSheet: View {
                     if isAdvancedTier {
                         SurfaceDivider(leadingInset: 0)
                         GuidedInputRow(
+                            title: "服务端公钥固定 (Host Key)",
+                            placeholder: "选填，如 ssh-ed25519 AAAAC3...",
+                            text: Binding(
+                                get: { extraSpec.sshHostKeys.joined(separator: ", ") },
+                                set: { raw in
+                                    extraSpec.sshHostKeys = raw
+                                        .split(separator: ",")
+                                        .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+                                        .filter { !$0.isEmpty }
+                                }
+                            ),
+                            monospaced: true
+                        )
+                        SurfaceDivider(leadingInset: 0)
+                        GuidedInputRow(
                             title: "客户端版本标识",
                             placeholder: "选填，如 SSH-2.0-OpenSSH_9.8",
                             text: $extraSpec.sshClientVersion,
@@ -3584,13 +3894,15 @@ struct ServerDetailSheet: View {
                     }
 
                 case .shadowtls:
-                    GuidedInputRow(
-                        title: "ShadowTLS 握手密码",
-                        placeholder: "外层 TLS 伪装握手密码",
-                        text: $extraSpec.password,
-                        monospaced: true
-                    )
-                    SurfaceDivider(leadingInset: 0)
+                    if extraSpec.shadowTLSVersion > 1 {
+                        GuidedInputRow(
+                            title: "ShadowTLS 握手密码",
+                            placeholder: "外层 TLS 伪装握手密码",
+                            text: $extraSpec.password,
+                            monospaced: true
+                        )
+                        SurfaceDivider(leadingInset: 0)
+                    }
                     GuidedInputRow(
                         title: "伪装目标域名 (SNI)",
                         placeholder: "如 www.apple.com 或 cloudflare.com",
@@ -3611,7 +3923,7 @@ struct ServerDetailSheet: View {
                     SurfaceDivider(leadingInset: 0)
                     GuidedInputRow(
                         title: "内层 SS 密码 / 密钥",
-                        placeholder: "内层 Shadowsocks 密码或 Base64 密钥",
+                        placeholder: "内层 Shadowsocks 密码或 Base64 密钥（支持 iPSK:uPSK）",
                         text: $extraSpec.innerSSPassword,
                         monospaced: true
                     ) {
@@ -3623,6 +3935,48 @@ struct ServerDetailSheet: View {
                         }
                     }
                     if isAdvancedTier {
+                        SurfaceDivider(leadingInset: 0)
+                        GuidedPickerRow(title: "ShadowTLS 协议版本") {
+                            Picker("Version", selection: $extraSpec.shadowTLSVersion) {
+                                Text("v3 (推荐)").tag(3)
+                                Text("v2").tag(2)
+                                Text("v1").tag(1)
+                            }
+                            .labelsHidden()
+                            .pickerStyle(.menu)
+                            .fixedSize()
+                        }
+                        SurfaceDivider(leadingInset: 0)
+                        GuidedPickerRow(title: "uTLS 浏览器指纹") {
+                            Picker("uTLS", selection: $extraSpec.utlsFingerprint) {
+                                ForEach(["chrome", "safari", "ios", "firefox", "edge", "random", ""], id: \.self) { fp in
+                                    Text(fp.isEmpty ? tr("系统默认") : fp).tag(fp)
+                                }
+                            }
+                            .labelsHidden()
+                            .pickerStyle(.menu)
+                            .fixedSize()
+                        }
+                        SurfaceDivider(leadingInset: 0)
+                        GuidedInputRow(
+                            title: "ALPN",
+                            placeholder: "选填，如 h2,http/1.1",
+                            text: Binding(
+                                get: { extraSpec.alpn.filter { $0.lowercased() != "h3" }.joined(separator: ",") },
+                                set: { raw in
+                                    extraSpec.alpn = raw
+                                        .split(separator: ",")
+                                        .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+                                        .filter { !$0.isEmpty && $0.lowercased() != "h3" }
+                                }
+                            ),
+                            monospaced: true
+                        )
+                        SurfaceDivider(leadingInset: 0)
+                        GuidedToggleRow(
+                            title: "禁止发送 SNI (disable_sni)",
+                            isOn: $extraSpec.disableSNI
+                        )
                         SurfaceDivider(leadingInset: 0)
                         GuidedToggleRow(
                             title: "跳过 TLS 证书验证",
@@ -3674,7 +4028,16 @@ struct ServerDetailSheet: View {
                 .init(value: true, title: tr("导入 .ovpn 配置")),
                 .init(value: false, title: tr("表单填写")),
             ],
-            selection: $openVPNUseRawText
+            selection: Binding(
+                get: { openVPNUseRawText },
+                set: { useRaw in
+                    openVPNUseRawText = useRaw
+                    openVPNSpec.useRawOVPNText = useRaw
+                    if !useRaw {
+                        openVPNSpec.hydrateFieldsFromRawOVPNIfNeeded()
+                    }
+                }
+            )
         )
 
         SurfaceDivider(leadingInset: 0)
@@ -3717,7 +4080,7 @@ struct ServerDetailSheet: View {
                 text: Binding(
                     get: { openVPNSpec.remoteHost },
                     set: {
-                        openVPNSpec.rawOVPNText = ""
+                        openVPNSpec.useRawOVPNText = false
                         openVPNSpec.remoteHost = $0
                     }
                 ),
@@ -3731,7 +4094,7 @@ struct ServerDetailSheet: View {
                 text: Binding(
                     get: { "\(openVPNSpec.remotePort)" },
                     set: {
-                        openVPNSpec.rawOVPNText = ""
+                        openVPNSpec.useRawOVPNText = false
                         openVPNSpec.remotePort = max(1, min(65535, Int($0.filter(\.isNumber)) ?? 1194))
                     }
                 ),
@@ -3748,7 +4111,7 @@ struct ServerDetailSheet: View {
                 selection: Binding(
                     get: { openVPNSpec.transportProtocol.uppercased() },
                     set: {
-                        openVPNSpec.rawOVPNText = ""
+                        openVPNSpec.useRawOVPNText = false
                         openVPNSpec.transportProtocol = $0
                     }
                 )
@@ -3757,9 +4120,11 @@ struct ServerDetailSheet: View {
             GuidedPickerRow(title: "数据通道加密") {
                 Picker("Cipher", selection: $openVPNSpec.cipher) {
                     Text("AES-256-GCM").tag("AES-256-GCM")
+                    Text("AES-192-GCM").tag("AES-192-GCM")
                     Text("AES-128-GCM").tag("AES-128-GCM")
                     Text("CHACHA20-POLY1305").tag("CHACHA20-POLY1305")
                     Text("AES-256-CBC").tag("AES-256-CBC")
+                    Text("AES-128-CBC").tag("AES-128-CBC")
                 }
                 .labelsHidden()
                 .pickerStyle(.menu)
@@ -3813,6 +4178,19 @@ struct ServerDetailSheet: View {
                     .fixedSize()
                 }
                 if openVPNSpec.tlsWrapDirective != "none" {
+                    if openVPNSpec.tlsWrapDirective == "tls-auth" {
+                        SurfaceDivider(leadingInset: 0)
+                        GuidedPickerRow(title: "密钥方向 (key-direction)") {
+                            Picker("KeyDir", selection: $openVPNSpec.keyDirection) {
+                                Text(tr("1 (标准客户端)")).tag("1")
+                                Text("0").tag("0")
+                                Text(tr("双向 (无 key-direction)")).tag("bidirectional")
+                            }
+                            .labelsHidden()
+                            .pickerStyle(.menu)
+                            .fixedSize()
+                        }
+                    }
                     SurfaceDivider(leadingInset: 0)
                     VStack(alignment: .leading, spacing: 6) {
                         HStack {
@@ -3861,6 +4239,16 @@ struct ServerDetailSheet: View {
                 }
                 .padding(.vertical, 5)
             }
+        }
+
+        if isAdvancedTier {
+            SurfaceDivider(leadingInset: 0)
+            GuidedInputRow(
+                title: "私钥口令 (选填)",
+                placeholder: "加密客户端私钥 Passphrase（无口令留空）",
+                text: $openVPNSpec.clientKeyPassphrase,
+                monospaced: true
+            )
         }
 
         SurfaceDivider(leadingInset: 0)
@@ -3959,7 +4347,9 @@ struct ServerDetailSheet: View {
                 Picker("Suite", selection: $systemVPNSpec.ikeEncryption) {
                     Text(tr("自动协商 (兼容主流服务端)")).tag("Auto")
                     Text("AES-256-GCM (MODP-2048)").tag("AES-256-GCM")
+                    Text("AES-256-GCM (ECP-256)").tag("AES-256-ECP256")
                     Text("AES-256-GCM (ECP-384)").tag("AES-256-GCM-ECP384")
+                    Text("AES-128-GCM").tag("AES-128-GCM")
                     Text("ChaCha20Poly1305").tag("ChaCha20Poly1305")
                     Text("AES-256-CBC").tag("AES-256")
                 }
@@ -3977,6 +4367,11 @@ struct ServerDetailSheet: View {
                 title: "MOBIKE 网络漫游",
                 subtitle: "Wi-Fi 与蜂窝切换时无缝保持隧道",
                 isOn: $systemVPNSpec.enableMOBIKE
+            )
+            SurfaceDivider(leadingInset: 0)
+            GuidedToggleRow(
+                title: "接管所有网络流量",
+                isOn: $systemVPNSpec.sendAllTraffic
             )
         }
     }
@@ -4012,12 +4407,51 @@ struct ServerDetailSheet: View {
             monospaced: true
         )
         SurfaceDivider(leadingInset: 0)
-        GuidedInputRow(
-            title: "群组预共享密钥 (PSK)",
-            placeholder: "输入 IPsec Shared Secret",
-            text: $systemVPNSpec.sharedSecret,
-            monospaced: true
-        )
+        if systemVPNSpec.authStyle == .certificatePKCS12 {
+            GuidedInputRow(
+                title: "PKCS#12 证书 (Base64)",
+                placeholder: "粘贴 .p12 证书 Base64 数据",
+                text: $systemVPNSpec.pkcs12Base64,
+                monospaced: true
+            )
+            SurfaceDivider(leadingInset: 0)
+            GuidedInputRow(
+                title: "证书导入密码",
+                placeholder: "输入 .p12 密码",
+                text: $systemVPNSpec.pkcs12Passphrase,
+                monospaced: true
+            )
+        } else {
+            GuidedInputRow(
+                title: "群组预共享密钥 (PSK)",
+                placeholder: "输入 IPsec Shared Secret",
+                text: $systemVPNSpec.sharedSecret,
+                monospaced: true
+            )
+        }
+        if isAdvancedTier {
+            SurfaceDivider(leadingInset: 0)
+            GuidedSegmentedOptionRow(
+                title: "认证凭证",
+                items: [
+                    .init(value: IPSecAuthenticationStyle.sharedSecretPSK, title: tr("群组 PSK")),
+                    .init(value: IPSecAuthenticationStyle.certificatePKCS12, title: tr("PKCS#12 证书")),
+                ],
+                selection: $systemVPNSpec.authStyle
+            )
+            SurfaceDivider(leadingInset: 0)
+            GuidedInputRow(
+                title: "远程 ID (Remote ID)",
+                placeholder: "选填，服务端标识",
+                text: $systemVPNSpec.remoteIdentifier,
+                monospaced: true
+            )
+            SurfaceDivider(leadingInset: 0)
+            GuidedToggleRow(
+                title: "接管所有网络流量",
+                isOn: $systemVPNSpec.sendAllTraffic
+            )
+        }
     }
 
     @ViewBuilder
@@ -4512,9 +4946,10 @@ struct ServerDetailSheet: View {
         case .hysteria2, .masque:
             visualDraft.security = .tls
             visualDraft.alpnText = "h3"
-        case .shadowsocks, .wireguard, .socks:
+        case .shadowsocks, .wireguard:
+            visualDraft.network = .tcp
             visualDraft.security = .none
-        case .http:
+        case .socks, .http:
             if visualDraft.security == .reality {
                 visualDraft.security = .none
             }
@@ -4583,7 +5018,7 @@ struct ServerDetailSheet: View {
                 engineFamily = .enterpriseVPN
                 enterpriseSubKind = .openVPN
                 openVPNSpec = spec
-                openVPNUseRawText = !spec.rawOVPNText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                openVPNUseRawText = spec.useRawOVPNText && !spec.rawOVPNText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                 visualSupported = true
                 return
             }
@@ -4658,9 +5093,9 @@ struct ServerDetailSheet: View {
             return
         }
 
-        // 0b. ExtraCore share links (`tuic://`, `anytls://`, `ssh://`)
+        // 0b. ExtraCore share links (`tuic://`, `anytls://`, `ssh://`, `shadowtls://`)
         let lowerRaw = raw.lowercased()
-        if lowerRaw.hasPrefix("tuic://") || lowerRaw.hasPrefix("anytls://") || lowerRaw.hasPrefix("ssh://") {
+        if lowerRaw.hasPrefix("tuic://") || lowerRaw.hasPrefix("anytls://") || lowerRaw.hasPrefix("ssh://") || lowerRaw.hasPrefix("shadowtls://") {
             if let parsedNode = SubscriptionService.parseExtraCoreShareLink(raw) {
                 name = parsedNode.name
                 jsonText = parsedNode.jsonText
@@ -4794,7 +5229,7 @@ struct ServerDetailSheet: View {
                     return tr("请填写 SSH 登录密码，或切换为 PEM 私钥认证。")
                 }
             case .shadowtls:
-                if extraSpec.password.isEmpty || extraSpec.innerSSPassword.isEmpty {
+                if extraSpec.innerSSPassword.isEmpty || (extraSpec.shadowTLSVersion > 1 && extraSpec.password.isEmpty) {
                     return tr("请完整填写 ShadowTLS 外层握手密码与内层 Shadowsocks 密码。")
                 }
             }
@@ -4833,26 +5268,26 @@ struct ServerDetailSheet: View {
                 return
             }
             if engineFamily == .extraCore && extraSpec.proto == .ssh {
-                if sshUsePrivateKey {
-                    extraSpec.password = ""
-                } else {
+                if !sshUsePrivateKey {
                     extraSpec.sshPrivateKeyPEM = ""
                     extraSpec.sshPrivateKeyPassphrase = ""
                 }
             }
             if engineFamily == .enterpriseVPN {
-                if enterpriseSubKind == .openVPN && !openVPNUseRawText {
-                    openVPNSpec.rawOVPNText = ""
+                if enterpriseSubKind == .openVPN {
+                    openVPNSpec.useRawOVPNText = openVPNUseRawText
+                    if !openVPNUseRawText {
+                        openVPNSpec.rawOVPNContent = ""
+                    }
                 } else if enterpriseSubKind == .appleIKEv2 {
-                    if systemVPNSpec.authStyle == .eapUsernamePassword {
-                        systemVPNSpec.sharedSecret = ""
-                        systemVPNSpec.pkcs12Base64 = ""
-                    } else if systemVPNSpec.authStyle == .sharedSecretPSK {
+                    if systemVPNSpec.authStyle == .eapUsernamePassword || systemVPNSpec.authStyle == .sharedSecretPSK {
                         systemVPNSpec.pkcs12Base64 = ""
                     }
                 } else if enterpriseSubKind == .appleCiscoIPSec {
-                    systemVPNSpec.authStyle = .sharedSecretPSK
-                    systemVPNSpec.pkcs12Base64 = ""
+                    if systemVPNSpec.authStyle != .certificatePKCS12 {
+                        systemVPNSpec.authStyle = .sharedSecretPSK
+                        systemVPNSpec.pkcs12Base64 = ""
+                    }
                 }
             }
             syncActiveVisualModelToJSON()

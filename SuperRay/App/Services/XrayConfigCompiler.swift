@@ -504,17 +504,30 @@ public enum XrayConfigCompiler {
         outbounds.append([
             "tag": "direct",
             "protocol": "freedom",
-            "settings": [:],
+            "settings": [
+                "firewall": [
+                    ["action": "allow"],
+                ],
+            ],
         ])
         outbounds.append([
             "tag": "block",
-            "protocol": "blackhole",
-            "settings": [:],
+            "protocol": "freedom",
+            "settings": [
+                "firewall": [
+                    [
+                        "action": "block",
+                        "logLevel": "none",
+                    ],
+                ],
+            ],
         ])
         outbounds.append([
             "tag": "dnsOut",
             "protocol": "dns",
-            "settings": [:],
+            "settings": [
+                "nonIPQuery": "skip",
+            ],
         ])
 
         var sniffingDestOverride = ["http", "tls", "quic"]
@@ -540,6 +553,10 @@ public enum XrayConfigCompiler {
             ? ["allowTransparent": true]
             : [:]
         #else
+        sniffingDict["domainsExcluded"] = [
+            "courier.push.apple.com",
+            "push.apple.com",
+        ]
         let localProxyListenHost = SuperRayConstants.proxyHost
         let enableSocksUDP = true
         let httpSettings: [String: Any] = [:]
@@ -714,11 +731,23 @@ public enum XrayConfigCompiler {
             ? "tcp://8.8.8.8"
             : routing.directDNS.trimmingCharacters(in: .whitespacesAndNewlines)
 
+        // Compute proxy server endpoint IPs & hostnames first so both DNS and Routing prevent self-looping
+        var uniqueIps: [String] = []
+        var uniqueDomains: [String] = []
+        for addr in Set(serverAddressesToBypassLoop) where !addr.isEmpty {
+            if isIPAddress(addr) {
+                uniqueIps.append(addr)
+            } else {
+                uniqueDomains.append("full:\(addr)")
+            }
+        }
+
         if isTorNode, let torPlan = activeTorSidecar, torPlan.spec.enableOnionDNSMapping && torPlan.dnsPort > 0 {
             dnsServers.append([
                 "address": SuperRayConstants.proxyHost,
                 "port": torPlan.dnsPort,
                 "domains": ["domain:onion", "regexp:\\.onion$"],
+                "skipFallback": true,
                 "tag": "app-dns-tor-onion",
             ])
         }
@@ -729,6 +758,49 @@ public enum XrayConfigCompiler {
                 "tag": "app-dns-direct",
             ])
         } else {
+            // Collect domain rules that MUST resolve directly via `app-dns-direct` (bootstrap proxy server domains + regional split-DNS)
+            var directScopedDomains: [String] = ["geosite:private"]
+            directScopedDomains.append(contentsOf: uniqueDomains.sorted())
+            if routing.mode == .smart && routing.regionPolicy == .directSelected {
+                let lowerRegions = Set(routing.normalizedRegions.map { $0.lowercased() })
+                if lowerRegions.contains("cn") {
+                    directScopedDomains.append("geosite:cn")
+                }
+            }
+            if routing.mode == .customRules || (routing.mode == .smart && routing.includeCustomRulesInSmartMode) {
+                let sep = CharacterSet(charactersIn: ",，;\n\t ")
+                for custom in routing.customRules where custom.isEnabled && custom.action == .direct {
+                    let toks = custom.value
+                        .components(separatedBy: sep)
+                        .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+                        .filter { !$0.isEmpty }
+                    switch custom.matchField {
+                    case .domainSuffix:
+                        directScopedDomains.append(contentsOf: toks.map { $0.hasPrefix("domain:") ? $0 : "domain:\($0)" })
+                    case .domainFull:
+                        directScopedDomains.append(contentsOf: toks.map { $0.hasPrefix("full:") ? $0 : "full:\($0)" })
+                    case .domainKeyword:
+                        directScopedDomains.append(contentsOf: toks.map { $0.hasPrefix("keyword:") ? $0 : "keyword:\($0)" })
+                    case .geosite:
+                        directScopedDomains.append(contentsOf: toks.map { $0.lowercased().hasPrefix("geosite:") ? $0.lowercased() : "geosite:\($0.lowercased())" })
+                    case .ipCIDR, .geoip:
+                        break
+                    }
+                }
+            }
+            var dedupDirectDomains: [String] = []
+            var seenDirectDomains = Set<String>()
+            for d in directScopedDomains where seenDirectDomains.insert(d).inserted {
+                dedupDirectDomains.append(d)
+            }
+            if !dedupDirectDomains.isEmpty {
+                dnsServers.append([
+                    "address": cleanDirectDNS,
+                    "domains": dedupDirectDomains,
+                    "skipFallback": true,
+                    "tag": "app-dns-direct",
+                ])
+            }
             dnsServers.append([
                 "address": cleanProxyDNS,
                 "tag": "app-dns-proxy",
@@ -774,16 +846,6 @@ public enum XrayConfigCompiler {
             )
         )
 
-        // Prevent proxy server endpoints from routing through themselves
-        var uniqueIps: [String] = []
-        var uniqueDomains: [String] = []
-        for addr in Set(serverAddressesToBypassLoop) where !addr.isEmpty {
-            if isIPAddress(addr) {
-                uniqueIps.append(addr)
-            } else {
-                uniqueDomains.append("full:\(addr)")
-            }
-        }
         if !uniqueIps.isEmpty {
             rules.append([
                 "type": "field",
@@ -1078,9 +1140,23 @@ public enum XrayConfigCompiler {
 
     private static func applyDialerFragment(to outbound: inout [String: Any]) {
         let proto = ((outbound["protocol"] as? String) ?? "").lowercased()
-        // UDP-native tunnels (WireGuard / Hysteria2 / MASQUE QUIC) do not use TCP TLS ClientHello fragmentation
+        // UDP/QUIC-native tunnels (WireGuard / Hysteria2 / MASQUE / mKCP / HTTP3) and loopback bridges do not use TCP TLS fragmentation
         guard proto != "wireguard" && proto != "hysteria" && proto != "hysteria2" && proto != "masque" else { return }
+        if let settings = outbound["settings"] as? [String: Any],
+           let addr = (settings["address"] as? String)?.lowercased(),
+           addr == "127.0.0.1" || addr == "::1" || addr == "localhost" {
+            return
+        }
         var stream = (outbound["streamSettings"] as? [String: Any]) ?? [:]
+        let netType = ((stream["network"] as? String) ?? "tcp").lowercased()
+        guard netType != "kcp" && netType != "mkcp" && netType != "hysteria" && netType != "masque" && netType != "xdrive" else {
+            return
+        }
+        if let tls = stream["tlsSettings"] as? [String: Any],
+           let alpn = tls["alpn"] as? [String],
+           alpn.count == 1, alpn[0].lowercased() == "h3" {
+            return
+        }
         var sockopt = (stream["sockopt"] as? [String: Any]) ?? [:]
         if let existingProxy = sockopt["dialerProxy"] as? String, !existingProxy.isEmpty {
             return
@@ -1091,10 +1167,14 @@ public enum XrayConfigCompiler {
     }
 
     private static func makeFragmentHelperOutbound(routing: RoutingSettings) -> [String: Any] {
-        [
+        return [
             "tag": "fragment",
             "protocol": "freedom",
-            "settings": [:],
+            "settings": [
+                "firewall": [
+                    ["action": "allow"],
+                ],
+            ],
             "streamSettings": [
                 "finalmask": [
                     "tcp": [
@@ -1328,7 +1408,11 @@ public enum XrayConfigCompiler {
                 "servers": [["address": "tcp://\(fallbackDNS)", "tag": "app-vpn-default-dns"]],
             ]
             if !outbounds.contains(where: { ($0["tag"] as? String) == "app-vpn-dns-direct" }) {
-                outbounds.append(["tag": "app-vpn-dns-direct", "protocol": "freedom", "settings": [:]])
+                outbounds.append([
+                    "tag": "app-vpn-dns-direct",
+                    "protocol": "freedom",
+                    "settings": ["firewall": [["action": "allow"]]],
+                ])
             }
             rules.insert([
                 "type": "field",
@@ -1347,13 +1431,62 @@ public enum XrayConfigCompiler {
                 dnsTag = tag
             } else {
                 dnsTag = "app-vpn-dns"
-                outbounds.append(["tag": dnsTag, "protocol": "dns", "settings": [:]])
+                outbounds.append(["tag": dnsTag, "protocol": "dns", "settings": ["nonIPQuery": "skip"]])
             }
             rules.insert([
                 "type": "field",
                 "inboundTag": [tunnelInboundTag],
                 "port": "53",
                 "outboundTag": dnsTag,
+            ], at: 0)
+        }
+
+        // Prevent raw config proxy server endpoints from looping into tun-in
+        let directOutTag: String = {
+            if let existingDirect = outbounds.first(where: {
+                let p = (($0["protocol"] as? String) ?? "").lowercased()
+                return p == "freedom" || p == "direct"
+            }), let tag = existingDirect["tag"] as? String, !tag.isEmpty {
+                return tag
+            }
+            outbounds.append([
+                "tag": "app-raw-direct",
+                "protocol": "freedom",
+                "settings": ["firewall": [["action": "allow"]]],
+            ])
+            return "app-raw-direct"
+        }()
+
+        var rawServerIPs = Set<String>()
+        var rawServerDomains = Set<String>()
+        for ob in outbounds {
+            let p = ((ob["protocol"] as? String) ?? "").lowercased()
+            if p == "freedom" || p == "direct" || p == "blackhole" || p == "block" || p == "dns" || p == "loopback" {
+                continue
+            }
+            if let extracted = try? ServerNode.fromOutboundDictionary(ob) {
+                let host = extracted.address.trimmingCharacters(in: .whitespacesAndNewlines)
+                if !host.isEmpty && host != "127.0.0.1" && host != "::1" && host != "localhost" {
+                    if isIPAddress(host) {
+                        rawServerIPs.insert(host)
+                    } else {
+                        rawServerDomains.insert("full:\(host)")
+                    }
+                }
+            }
+        }
+        if !rawServerDomains.isEmpty {
+            rules.insert([
+                "type": "field",
+                "domain": rawServerDomains.sorted(),
+                "outboundTag": directOutTag,
+            ], at: 0)
+        }
+        if !rawServerIPs.isEmpty {
+            rules.insert([
+                "type": "field",
+                "ip": rawServerIPs.sorted(),
+                "outboundTag": directOutTag,
             ], at: 0)
         }
 
@@ -1399,25 +1532,19 @@ public enum XrayConfigCompiler {
         stream["sockopt"] = sockopt
         outbound["streamSettings"] = stream
 
-        if macPro.overrideGlobalMux {
-            // Xray-core forbids Mux on VLESS XTLS-Vision flows; auto-skip Vision outbounds safely
-            var hasVisionFlow = false
-            if let settings = outbound["settings"] as? [String: Any] {
-                if let flow = settings["flow"] as? String, !flow.isEmpty {
-                    hasVisionFlow = true
-                } else if let vnext = (settings["vnext"] as? [[String: Any]])?.first,
-                          let user = (vnext["users"] as? [[String: Any]])?.first,
-                          let flow = user["flow"] as? String, !flow.isEmpty {
-                    hasVisionFlow = true
-                }
-            }
+        if macPro.overrideGlobalMux && (proto == "vless" || proto == "vmess") {
+            // Xray-core v26.12.31 configures VLESS/VMess multiplex via `settings.multiplex` (and forbids TCP mux on Vision flows)
+            var settings = (outbound["settings"] as? [String: Any]) ?? [:]
+            let flow = ((settings["flow"] as? String) ?? "").lowercased()
+            let hasVisionFlow = flow.hasPrefix("xtls-rprx-vision")
+            outbound.removeValue(forKey: "mux")
             if !hasVisionFlow {
-                outbound["mux"] = [
-                    "enabled": true,
-                    "concurrency": macPro.globalMuxConcurrency,
-                    "xudpConcurrency": macPro.globalXudpConcurrency,
+                settings["multiplex"] = [
+                    "maxInnerConns": max(1, min(128, macPro.globalMuxConcurrency)),
+                    "xudpMaxInnerConns": max(1, min(128, macPro.globalXudpConcurrency)),
                     "xudpProxyUDP443": "reject",
                 ]
+                outbound["settings"] = settings
             }
         }
     }

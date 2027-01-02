@@ -44,16 +44,20 @@ type Config struct {
 	Password          string            `json:"password"`
 	CongestionControl string            `json:"congestion_control"`
 	UDPRelayMode      string            `json:"udp_relay_mode"`
+	UDPOverStream     bool              `json:"udp_over_stream"`
 	ZeroRTTHandshake  bool              `json:"zero_rtt_handshake"`
+	Heartbeat         string            `json:"heartbeat"`
 	TLS               common.TLSOptions `json:"tls"`
 }
 
 type Outbound struct {
-	cfg     Config
-	rawUUID [16]byte
-	mu      sync.Mutex
-	sess    *tuicClientSession
-	closed  bool
+	cfg          Config
+	rawUUID      [16]byte
+	heartbeat    time.Duration
+	sessionCache tls.ClientSessionCache
+	mu           sync.Mutex
+	sess         *tuicClientSession
+	closed       bool
 }
 
 func New(cfg Config) (*Outbound, error) {
@@ -68,7 +72,24 @@ func New(cfg Config) (*Outbound, error) {
 	if err != nil {
 		return nil, fmt.Errorf("tuic: invalid uuid %q: %w", cfg.UUID, err)
 	}
+	cc := strings.ToLower(strings.TrimSpace(cfg.CongestionControl))
+	switch cc {
+	case "", "bbr":
+		cc = "bbr"
+	case "cubic":
+		cc = "cubic"
+	case "new_reno", "newreno", "reno":
+		cc = "new_reno"
+	default:
+		return nil, fmt.Errorf("tuic: unsupported congestion_control %q", cfg.CongestionControl)
+	}
+	cfg.CongestionControl = cc
+
 	mode := strings.ToLower(strings.TrimSpace(cfg.UDPRelayMode))
+	if mode == "uos" {
+		cfg.UDPOverStream = true
+		mode = "native"
+	}
 	if mode == "" {
 		mode = "native"
 	}
@@ -76,9 +97,26 @@ func New(cfg Config) (*Outbound, error) {
 		return nil, fmt.Errorf("tuic: unsupported udp_relay_mode %q", cfg.UDPRelayMode)
 	}
 	cfg.UDPRelayMode = mode
+
+	hb := 10 * time.Second
+	if rawHB := strings.TrimSpace(cfg.Heartbeat); rawHB != "" {
+		parsedHB, err := time.ParseDuration(rawHB)
+		if err != nil || parsedHB <= 0 {
+			return nil, fmt.Errorf("tuic: invalid heartbeat duration %q", cfg.Heartbeat)
+		}
+		hb = parsedHB
+	}
+
+	var cache tls.ClientSessionCache
+	if cfg.ZeroRTTHandshake {
+		cache = tls.NewLRUClientSessionCache(64)
+	}
+
 	return &Outbound{
-		cfg:     cfg,
-		rawUUID: [16]byte(u),
+		cfg:          cfg,
+		rawUUID:      [16]byte(u),
+		heartbeat:    hb,
+		sessionCache: cache,
 	}, nil
 }
 
@@ -160,6 +198,7 @@ func decodeTUICAddr(r io.Reader) (common.TargetAddr, error) {
 type tuicClientSession struct {
 	qconn         *quic.Conn
 	udpMode       string
+	heartbeat     time.Duration
 	nextAssocID   atomic.Uint32
 	nextPktID     atomic.Uint32
 	assocMu       sync.RWMutex
@@ -220,20 +259,36 @@ func (o *Outbound) getOrDialSession(ctx context.Context) (*tuicClientSession, er
 	} else if !o.cfg.TLS.Insecure && sni != "" {
 		tlsCfg.VerifyPeerCertificate = common.BuildPeerCertVerifier(sni)
 	}
-	if o.cfg.ZeroRTTHandshake {
-		tlsCfg.ClientSessionCache = tls.NewLRUClientSessionCache(32)
+	if o.cfg.ZeroRTTHandshake && o.sessionCache != nil {
+		tlsCfg.ClientSessionCache = o.sessionCache
+	}
+
+	initStreamWin := uint64(2 * 1024 * 1024)
+	maxStreamWin := uint64(8 * 1024 * 1024)
+	initConnWin := uint64(4 * 1024 * 1024)
+	maxConnWin := uint64(16 * 1024 * 1024)
+	if o.cfg.CongestionControl == "bbr" {
+		initStreamWin = 4 * 1024 * 1024
+		maxStreamWin = 16 * 1024 * 1024
+		initConnWin = 8 * 1024 * 1024
+		maxConnWin = 32 * 1024 * 1024
+	} else if o.cfg.CongestionControl == "new_reno" {
+		initStreamWin = 1 * 1024 * 1024
+		maxStreamWin = 4 * 1024 * 1024
+		initConnWin = 2 * 1024 * 1024
+		maxConnWin = 8 * 1024 * 1024
 	}
 
 	qCfg := &quic.Config{
-		MaxIdleTimeout:                 45 * time.Second,
-		KeepAlivePeriod:                15 * time.Second,
+		MaxIdleTimeout:                 max(45*time.Second, o.heartbeat*3),
+		KeepAlivePeriod:                o.heartbeat,
 		EnableDatagrams:                true,
 		MaxIncomingStreams:             256,
 		MaxIncomingUniStreams:          256,
-		InitialStreamReceiveWindow:     2 * 1024 * 1024,
-		MaxStreamReceiveWindow:         8 * 1024 * 1024,
-		InitialConnectionReceiveWindow: 4 * 1024 * 1024,
-		MaxConnectionReceiveWindow:     16 * 1024 * 1024,
+		InitialStreamReceiveWindow:     initStreamWin,
+		MaxStreamReceiveWindow:         maxStreamWin,
+		InitialConnectionReceiveWindow: initConnWin,
+		MaxConnectionReceiveWindow:     maxConnWin,
 	}
 
 	target := net.JoinHostPort(o.cfg.Server, strconv.Itoa(o.cfg.ServerPort))
@@ -255,15 +310,35 @@ func (o *Outbound) getOrDialSession(ctx context.Context) (*tuicClientSession, er
 	cs := &tuicClientSession{
 		qconn:     qconn,
 		udpMode:   o.cfg.UDPRelayMode,
+		heartbeat: o.heartbeat,
 		assocs:    make(map[uint16]*tuicUDPSession),
 		fragments: make(map[uint32]*fragBucket),
 		closedCh:  make(chan struct{}),
 	}
 
-	// Send Authenticate [0x05, 0x00, UUID(16B), Token(32B)] on a unidirectional QUIC stream
-	if err := cs.sendAuthenticate(ctx, o.rawUUID, o.cfg.Password); err != nil {
-		_ = qconn.CloseWithError(0, "auth failed")
-		return nil, err
+	// Per TUIC v5 §Authenticate: on 0-RTT early connections where 1-RTT handshake hasn't finished yet,
+	// dispatch Authenticate asynchronously as soon as HandshakeComplete fires so 0-RTT Connect/Packet streams send immediately!
+	isHandshakeDone := false
+	select {
+	case <-qconn.HandshakeComplete():
+		isHandshakeDone = true
+	default:
+	}
+	if o.cfg.ZeroRTTHandshake && !isHandshakeDone {
+		rawU := o.rawUUID
+		pw := o.cfg.Password
+		go func() {
+			authCtx, cancel := context.WithTimeout(qconn.Context(), 10*time.Second)
+			defer cancel()
+			if err := cs.sendAuthenticate(authCtx, rawU, pw); err != nil {
+				cs.close()
+			}
+		}()
+	} else {
+		if err := cs.sendAuthenticate(ctx, o.rawUUID, o.cfg.Password); err != nil {
+			_ = qconn.CloseWithError(0, "auth failed")
+			return nil, err
+		}
 	}
 
 	go cs.readDatagramLoop()
@@ -322,7 +397,11 @@ func (cs *tuicClientSession) sendAuthenticate(ctx context.Context, rawUUID [16]b
 }
 
 func (cs *tuicClientSession) heartbeatLoop() {
-	ticker := time.NewTicker(20 * time.Second)
+	iv := cs.heartbeat
+	if iv <= 0 {
+		iv = 10 * time.Second
+	}
+	ticker := time.NewTicker(iv)
 	defer ticker.Stop()
 	for {
 		select {
@@ -332,7 +411,13 @@ func (cs *tuicClientSession) heartbeatLoop() {
 			cs.close()
 			return
 		case <-ticker.C:
-			_ = cs.qconn.SendDatagram([]byte{tuicVersion, cmdHeartbeat})
+			// Official TUIC v5 specification: Heartbeat [0x05, 0x04] is transmitted over a unidirectional QUIC stream.
+			hbCtx, cancel := context.WithTimeout(cs.qconn.Context(), 3*time.Second)
+			if uni, err := cs.qconn.OpenUniStreamSync(hbCtx); err == nil {
+				_, _ = uni.Write([]byte{tuicVersion, cmdHeartbeat})
+				_ = uni.Close()
+			}
+			cancel()
 		}
 	}
 }
@@ -565,6 +650,8 @@ type udpItem struct {
 }
 
 type tuicUDPSession struct {
+	owner     *Outbound
+	parentMu  sync.Mutex
 	parent    *tuicClientSession
 	assocID   uint16
 	rxCh      chan udpItem
@@ -573,6 +660,13 @@ type tuicUDPSession struct {
 }
 
 func (o *Outbound) DialUDP(ctx context.Context) (common.UDPSession, error) {
+	if o.cfg.UDPOverStream {
+		stream, err := o.DialTCP(ctx, common.TargetAddr{Host: common.UoTV2MagicHost, Port: 0})
+		if err != nil {
+			return nil, err
+		}
+		return common.NewUoTV2Session(stream)
+	}
 	cs, err := o.getOrDialSession(ctx)
 	if err != nil {
 		return nil, err
@@ -582,6 +676,7 @@ func (o *Outbound) DialUDP(ctx context.Context) (common.UDPSession, error) {
 		id = uint16(cs.nextAssocID.Add(1))
 	}
 	us := &tuicUDPSession{
+		owner:    o,
 		parent:   cs,
 		assocID:  id,
 		rxCh:     make(chan udpItem, 128),
@@ -593,15 +688,54 @@ func (o *Outbound) DialUDP(ctx context.Context) (common.UDPSession, error) {
 	return us, nil
 }
 
+func (u *tuicUDPSession) activeParent() (*tuicClientSession, error) {
+	u.parentMu.Lock()
+	cur := u.parent
+	u.parentMu.Unlock()
+	if cur != nil {
+		select {
+		case <-cur.closedCh:
+		case <-cur.qconn.Context().Done():
+		default:
+			return cur, nil
+		}
+	}
+	if u.owner == nil {
+		return nil, io.ErrClosedPipe
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
+	defer cancel()
+	fresh, err := u.owner.getOrDialSession(ctx)
+	if err != nil {
+		return nil, err
+	}
+	fresh.assocMu.Lock()
+	fresh.assocs[u.assocID] = u
+	fresh.assocMu.Unlock()
+	u.parentMu.Lock()
+	u.parent = fresh
+	u.parentMu.Unlock()
+	return fresh, nil
+}
+
 func (u *tuicUDPSession) WriteTo(payload []byte, dst common.TargetAddr) error {
+	select {
+	case <-u.closedCh:
+		return io.ErrClosedPipe
+	default:
+	}
 	addrBytes, err := encodeTUICAddr(dst)
 	if err != nil {
 		return err
 	}
-	pktID := uint16(u.parent.nextPktID.Add(1))
+	cs, err := u.activeParent()
+	if err != nil {
+		return err
+	}
+	pktID := uint16(cs.nextPktID.Add(1))
 
-	if u.parent.udpMode == "quic" {
-		uni, err := u.parent.qconn.OpenUniStreamSync(u.parent.qconn.Context())
+	if cs.udpMode == "quic" {
+		uni, err := cs.qconn.OpenUniStreamSync(cs.qconn.Context())
 		if err != nil {
 			return err
 		}
@@ -615,7 +749,7 @@ func (u *tuicUDPSession) WriteTo(payload []byte, dst common.TargetAddr) error {
 	const maxChunk = 1100
 	if len(payload) <= maxChunk {
 		frame := buildTUICPacketFrame(u.assocID, pktID, 1, 0, addrBytes, payload)
-		return u.parent.qconn.SendDatagram(frame)
+		return cs.qconn.SendDatagram(frame)
 	}
 
 	total := (len(payload) + maxChunk - 1) / maxChunk
@@ -633,7 +767,7 @@ func (u *tuicUDPSession) WriteTo(payload []byte, dst common.TargetAddr) error {
 			ab = addrBytes
 		}
 		frame := buildTUICPacketFrame(u.assocID, pktID, uint8(total), uint8(idx), ab, payload[start:end])
-		if err := u.parent.qconn.SendDatagram(frame); err != nil {
+		if err := cs.qconn.SendDatagram(frame); err != nil {
 			return err
 		}
 	}
@@ -660,8 +794,6 @@ func (u *tuicUDPSession) ReadFrom() ([]byte, common.TargetAddr, error) {
 		return item.payload, item.addr, nil
 	case <-u.closedCh:
 		return nil, common.TargetAddr{}, io.EOF
-	case <-u.parent.closedCh:
-		return nil, common.TargetAddr{}, io.EOF
 	}
 }
 
@@ -673,17 +805,24 @@ func (u *tuicUDPSession) markClosed() {
 
 func (u *tuicUDPSession) Close() error {
 	u.markClosed()
-	u.parent.assocMu.Lock()
-	delete(u.parent.assocs, u.assocID)
-	u.parent.assocMu.Unlock()
+	u.parentMu.Lock()
+	cs := u.parent
+	u.parentMu.Unlock()
+	if cs != nil {
+		cs.assocMu.Lock()
+		delete(cs.assocs, u.assocID)
+		cs.assocMu.Unlock()
 
-	if uni, err := u.parent.qconn.OpenUniStream(); err == nil {
-		var dis [4]byte
-		dis[0] = tuicVersion
-		dis[1] = cmdDissociate
-		binary.BigEndian.PutUint16(dis[2:4], u.assocID)
-		_, _ = uni.Write(dis[:])
-		_ = uni.Close()
+		disCtx, cancel := context.WithTimeout(cs.qconn.Context(), 400*time.Millisecond)
+		if uni, err := cs.qconn.OpenUniStreamSync(disCtx); err == nil {
+			var dis [4]byte
+			dis[0] = tuicVersion
+			dis[1] = cmdDissociate
+			binary.BigEndian.PutUint16(dis[2:4], u.assocID)
+			_, _ = uni.Write(dis[:])
+			_ = uni.Close()
+		}
+		cancel()
 	}
 	return nil
 }

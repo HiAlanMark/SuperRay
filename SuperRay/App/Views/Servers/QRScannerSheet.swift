@@ -107,9 +107,9 @@ enum QRImageDecoder {
     static func prioritizeProxyPayloads(_ payloads: [String]) -> [String] {
         guard payloads.count > 1 else { return payloads }
         let proxyPrefixes = [
-            "vless://", "vmess://", "trojan://", "ss://", "ssr://",
+            "vless://", "vmess://", "trojan://", "ss://", "shadowtls://",
             "hysteria2://", "hy2://", "hysteria://", "tuic://", "anytls://",
-            "ssh://", "masque://", "wireguard://", "wg://",
+            "ssh://", "masque://", "wireguard://", "wg://", "ikev2://",
             "socks://", "socks5://", "superray://", "https://", "http://",
         ]
         let proxyMatches = payloads.filter { item in

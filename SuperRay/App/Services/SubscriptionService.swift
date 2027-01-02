@@ -212,6 +212,14 @@ public enum SubscriptionService {
         if !plaintext.hasPrefix("{") && !plaintext.hasPrefix("[") {
             for (idx, line) in lines.enumerated() {
                 let lower = line.lowercased()
+                let isNonXrayURI = lower.hasPrefix("wireguard://")
+                    || lower.hasPrefix("wg://")
+                    || lower.hasPrefix("socks5://")
+                    || lower.hasPrefix("socks5h://")
+                    || lower.hasPrefix("http://")
+                    || lower.hasPrefix("https://")
+                    || (lower.hasPrefix("vmess://") && !String(line.dropFirst("vmess://".count)).prefix(while: { $0 != "?" && $0 != "#" }).contains("@"))
+
                 if lower.hasPrefix("tuic://") || lower.hasPrefix("anytls://") || lower.hasPrefix("ssh://") || lower.hasPrefix("shadowtls://") {
                     if let extraNode = parseExtraCoreShareLink(
                         line,
@@ -230,12 +238,13 @@ public enum SubscriptionService {
                               fallbackIndex: idx + 1
                           ) {
                     parsedNodes.append(stlsNode)
-                } else if let directOutboundNode = try? parseSupplementalXrayShareLink(
-                    line,
-                    subscriptionID: subscriptionID,
-                    groupName: groupName,
-                    fallbackIndex: idx + 1
-                ) {
+                } else if isNonXrayURI,
+                          let directOutboundNode = try? parseSupplementalXrayShareLink(
+                              line,
+                              subscriptionID: subscriptionID,
+                              groupName: groupName,
+                              fallbackIndex: idx + 1
+                          ) {
                     parsedNodes.append(directOutboundNode)
                 } else {
                     xrayCandidateLines.append(line)
@@ -245,7 +254,7 @@ public enum SubscriptionService {
             xrayCandidateLines = [plaintext]
         }
 
-        // 5. Standard Xray share links / Base64 subscription / outbound list (with per-line fault isolation if a mixed subscription contains an unknown URI)
+        // 5. Standard Xray share links / Base64 subscription / outbound list (prefer official Xray v26.12.31 parser first so `fm`, `extra`, `ech`, `pqv`, `pcs`, `vcn` are preserved 1:1, with per-line fallback to supplemental parser)
         if !xrayCandidateLines.isEmpty {
             let xrayText = xrayCandidateLines.joined(separator: "\n")
             var resolvedOutbounds: [[String: Any]] = []
@@ -254,13 +263,20 @@ public enum SubscriptionService {
                 ageSecretKey: ageSecretKey
             ) {
                 resolvedOutbounds = batchOutbounds
-            } else if xrayCandidateLines.count > 1 && !plaintext.hasPrefix("{") && !plaintext.hasPrefix("[") {
-                for singleLine in xrayCandidateLines {
+            } else if !plaintext.hasPrefix("{") && !plaintext.hasPrefix("[") {
+                for (lineIdx, singleLine) in xrayCandidateLines.enumerated() {
                     if let singleOuts = try? await LibXrayBridge.convertShareLinksToOutbounds(
                         singleLine,
                         ageSecretKey: ageSecretKey
                     ) {
                         resolvedOutbounds.append(contentsOf: singleOuts)
+                    } else if let fallbackNode = try? parseSupplementalXrayShareLink(
+                        singleLine,
+                        subscriptionID: subscriptionID,
+                        groupName: groupName,
+                        fallbackIndex: parsedNodes.count + lineIdx + 1
+                    ) {
+                        parsedNodes.append(fallbackNode)
                     }
                 }
             }
@@ -383,6 +399,9 @@ public enum SubscriptionService {
             if spec.zeroRTTHandshake {
                 query.append(URLQueryItem(name: "reduce_rtt", value: "1"))
             }
+            if !spec.tuicHeartbeat.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                query.append(URLQueryItem(name: "heartbeat", value: spec.tuicHeartbeat.trimmingCharacters(in: .whitespacesAndNewlines)))
+            }
             var comps = URLComponents()
             comps.queryItems = query
             let qs = comps.percentEncodedQuery.map { "?\($0)" } ?? ""
@@ -393,6 +412,9 @@ public enum SubscriptionService {
             var query: [URLQueryItem] = []
             if !spec.sni.isEmpty {
                 query.append(URLQueryItem(name: "sni", value: spec.sni))
+            }
+            if spec.disableSNI {
+                query.append(URLQueryItem(name: "disable_sni", value: "1"))
             }
             if !spec.utlsFingerprint.isEmpty {
                 query.append(URLQueryItem(name: "fp", value: spec.utlsFingerprint))
@@ -407,6 +429,12 @@ public enum SubscriptionService {
             if spec.minIdleSession > 0 {
                 query.append(URLQueryItem(name: "min_idle_session", value: String(spec.minIdleSession)))
             }
+            if !spec.idleSessionCheckInterval.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                query.append(URLQueryItem(name: "idle_session_check_interval", value: spec.idleSessionCheckInterval.trimmingCharacters(in: .whitespacesAndNewlines)))
+            }
+            if !spec.idleSessionTimeout.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                query.append(URLQueryItem(name: "idle_session_timeout", value: spec.idleSessionTimeout.trimmingCharacters(in: .whitespacesAndNewlines)))
+            }
             var comps = URLComponents()
             comps.queryItems = query.isEmpty ? nil : query
             let qs = comps.percentEncodedQuery.map { "?\($0)" } ?? ""
@@ -419,23 +447,52 @@ public enum SubscriptionService {
                 return nil
             }
             let u = spec.sshUser.addingPercentEncoding(withAllowedCharacters: userAllowed) ?? spec.sshUser
+            var query: [URLQueryItem] = []
+            if !spec.sshClientVersion.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                query.append(URLQueryItem(name: "client_version", value: spec.sshClientVersion.trimmingCharacters(in: .whitespacesAndNewlines)))
+            }
+            let cleanHostKeys = spec.sshHostKeys.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
+            if !cleanHostKeys.isEmpty {
+                query.append(URLQueryItem(name: "host_key", value: cleanHostKeys.joined(separator: ",")))
+            }
+            var comps = URLComponents()
+            comps.queryItems = query.isEmpty ? nil : query
+            let qs = comps.percentEncodedQuery.map { "?\($0)" } ?? ""
             if !spec.password.isEmpty {
                 let p = spec.password.addingPercentEncoding(withAllowedCharacters: userAllowed) ?? spec.password
-                return "ssh://\(u):\(p)@\(bracketedHost):\(spec.port)#\(encodedRemark)"
+                return "ssh://\(u):\(p)@\(bracketedHost):\(spec.port)\(qs)#\(encodedRemark)"
             }
-            return "ssh://\(u)@\(bracketedHost):\(spec.port)#\(encodedRemark)"
+            return "ssh://\(u)@\(bracketedHost):\(spec.port)\(qs)#\(encodedRemark)"
 
         case .shadowtls:
             // Standard SIP002 + SIP003 `plugin=shadow-tls;host=...;passwd=...;version=3` URI
-            guard !spec.innerSSPassword.isEmpty, !spec.password.isEmpty else { return nil }
+            let ver = max(1, min(3, spec.shadowTLSVersion))
+            guard !spec.innerSSPassword.isEmpty, (ver == 1 || !spec.password.isEmpty) else { return nil }
             let method = spec.innerSSMethod.isEmpty ? "2022-blake3-aes-128-gcm" : spec.innerSSMethod
             let userInfoB64 = Data("\(method):\(spec.innerSSPassword)".utf8)
                 .base64EncodedString()
                 .replacingOccurrences(of: "=", with: "")
             let stlsSNI = spec.sni.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? host : spec.sni.trimmingCharacters(in: .whitespacesAndNewlines)
-            let pluginRaw = "shadow-tls;host=\(stlsSNI);passwd=\(spec.password);version=\(max(1, min(3, spec.shadowTLSVersion)))"
+            var pluginParts = ["shadow-tls", "host=\(stlsSNI)", "version=\(ver)"]
+            if !spec.password.isEmpty {
+                pluginParts.append("passwd=\(spec.password)")
+            }
+            let cleanALPN = spec.alpn.filter { !$0.isEmpty && $0.lowercased() != "h3" }
+            if !cleanALPN.isEmpty {
+                pluginParts.append("alpn=\(cleanALPN.joined(separator: ","))")
+            }
+            var query: [URLQueryItem] = [URLQueryItem(name: "plugin", value: pluginParts.joined(separator: ";"))]
+            if !spec.utlsFingerprint.isEmpty {
+                query.append(URLQueryItem(name: "fp", value: spec.utlsFingerprint))
+            }
+            if spec.disableSNI {
+                query.append(URLQueryItem(name: "disable_sni", value: "1"))
+            }
+            if spec.skipCertVerify {
+                query.append(URLQueryItem(name: "insecure", value: "1"))
+            }
             var comps = URLComponents()
-            comps.queryItems = [URLQueryItem(name: "plugin", value: pluginRaw)]
+            comps.queryItems = query
             let qs = comps.percentEncodedQuery.map { "/?\($0)" } ?? ""
             return "ss://\(userInfoB64)@\(bracketedHost):\(spec.port)\(qs)#\(encodedRemark)"
         }
@@ -487,6 +544,7 @@ public enum SubscriptionService {
             let insecure = (params["allow_insecure"] == "1" || params["insecure"] == "1" || params["allow_insecure"] == "true")
             let zeroRTT = (params["zero_rtt_handshake"] == "1" || params["reduce_rtt"] == "1")
             let disableSNI = (params["disable_sni"] == "1" || params["disable_sni"] == "true")
+            let hb = params["heartbeat"] ?? ""
             spec = ExtraCoreNodeSpec(
                 proto: .tuic,
                 server: host,
@@ -499,7 +557,8 @@ public enum SubscriptionService {
                 sni: sni,
                 disableSNI: disableSNI,
                 alpn: alpnList.isEmpty ? ["h3"] : alpnList,
-                skipCertVerify: insecure
+                skipCertVerify: insecure,
+                tuicHeartbeat: hb
             )
             protocolTitle = "TUIC V5"
             transportTitle = "QUIC"
@@ -516,17 +575,23 @@ public enum SubscriptionService {
                 .map { $0.trimmingCharacters(in: .whitespaces) }
                 .filter { !$0.isEmpty && $0.lowercased() != "h3" }
             let insecure = (params["insecure"] == "1" || params["allow_insecure"] == "1" || params["insecure"] == "true")
+            let disableSNI = (params["disable_sni"] == "1" || params["disable_sni"] == "true")
             let minIdle = Int(params["min_idle_session"] ?? "0") ?? 0
+            let checkInt = params["idle_session_check_interval"] ?? ""
+            let idleTimeout = params["idle_session_timeout"] ?? ""
             spec = ExtraCoreNodeSpec(
                 proto: .anytls,
                 server: host,
                 port: port,
                 password: pwd,
                 sni: sni,
+                disableSNI: disableSNI,
                 alpn: alpnList,
                 utlsFingerprint: fp,
                 skipCertVerify: insecure,
-                minIdleSession: minIdle
+                minIdleSession: minIdle,
+                idleSessionCheckInterval: checkInt,
+                idleSessionTimeout: idleTimeout
             )
             protocolTitle = "ANYTLS"
             transportTitle = "TCP"
@@ -535,16 +600,56 @@ public enum SubscriptionService {
         case "ssh":
             let user = decodedUser.isEmpty ? "root" : decodedUser
             let port = comps.port ?? 22
+            let clientVer = params["client_version"] ?? ""
+            let hostKeys = (params["host_key"] ?? "")
+                .split(separator: ",")
+                .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+                .filter { !$0.isEmpty }
             spec = ExtraCoreNodeSpec(
                 proto: .ssh,
                 server: host,
                 port: port,
                 password: decodedPass,
-                sshUser: user
+                sshUser: user,
+                sshClientVersion: clientVer,
+                sshHostKeys: hostKeys
             )
             protocolTitle = "SSH"
             transportTitle = "SSH"
             securityTitle = "SSH-2"
+
+        case "shadowtls":
+            let stlsPass = decodedPass.isEmpty ? decodedUser : decodedPass
+            let port = comps.port ?? 443
+            let sni = params["sni"] ?? params["host"] ?? params["peer"] ?? host
+            let ver = max(1, min(3, Int(params["version"] ?? params["v"] ?? "3") ?? 3))
+            let fp = params["fp"] ?? params["fingerprint"] ?? "chrome"
+            let alpnList = (params["alpn"] ?? "")
+                .split(separator: ",")
+                .map { $0.trimmingCharacters(in: .whitespaces) }
+                .filter { !$0.isEmpty && $0.lowercased() != "h3" }
+            let insecure = ["1", "true", "yes"].contains((params["insecure"] ?? params["allow_insecure"] ?? "").lowercased())
+            let disableSNI = ["1", "true", "yes"].contains((params["disable_sni"] ?? "").lowercased())
+            let ssMethod = params["method"] ?? params["cipher"] ?? params["ss_method"] ?? "2022-blake3-aes-128-gcm"
+            let ssPass = params["ss_password"] ?? params["ss-password"] ?? params["inner_password"] ?? ""
+            guard !ssPass.isEmpty, (ver == 1 || !stlsPass.isEmpty) else { return nil }
+            spec = ExtraCoreNodeSpec(
+                proto: .shadowtls,
+                server: host,
+                port: port,
+                password: stlsPass,
+                sni: sni,
+                disableSNI: disableSNI,
+                alpn: alpnList,
+                utlsFingerprint: fp,
+                skipCertVerify: insecure,
+                shadowTLSVersion: ver,
+                innerSSMethod: ssMethod,
+                innerSSPassword: ssPass
+            )
+            protocolTitle = "SHADOWTLS V\(ver)"
+            transportTitle = "TCP"
+            securityTitle = "TLS"
 
         default:
             return nil
@@ -641,6 +746,7 @@ public enum SubscriptionService {
             guard var spec = MultiEngineEnvelopeParser.decodeOpenVPN(from: jsonText) else {
                 throw XrayCompilerError.invalidNodeJSON(tr("OpenVPN 配置解析失败"))
             }
+            spec.hydrateFieldsFromRawOVPNIfNeeded()
             let validated = try SuperOpenVPNRuntimeController.compileAndValidateProfile(
                 spec: spec,
                 profileName: fallbackName
@@ -897,16 +1003,20 @@ public enum SubscriptionService {
         fallbackName: String = "WireGuard 节点"
     ) throws -> ServerNode? {
         var section = ""
-        var peerSectionIndex = 0
         var privateKey = ""
         var addresses: [String] = []
         var mtu = 1420
         var reserved: [Int] = []
-        var peerPublicKey = ""
-        var preSharedKey = ""
-        var endpoint = ""
-        var allowedIPs: [String] = []
-        var keepAlive = 0
+
+        struct ParsedWGPeer {
+            var publicKey = ""
+            var preSharedKey = ""
+            var endpoint = ""
+            var allowedIPs: [String] = []
+            var keepAlive = 0
+        }
+        var parsedPeers: [ParsedWGPeer] = []
+        var currentPeer: ParsedWGPeer?
 
         for rawLine in rawConfText.components(separatedBy: .newlines) {
             let trimmed = rawLine.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -914,9 +1024,13 @@ public enum SubscriptionService {
                 continue
             }
             if trimmed.hasPrefix("[") && trimmed.hasSuffix("]") {
+                if let p = currentPeer, !p.publicKey.isEmpty && !p.endpoint.isEmpty {
+                    parsedPeers.append(p)
+                }
+                currentPeer = nil
                 section = trimmed.dropFirst().dropLast().lowercased()
                 if section == "peer" {
-                    peerSectionIndex += 1
+                    currentPeer = ParsedWGPeer()
                 }
                 continue
             }
@@ -941,40 +1055,46 @@ public enum SubscriptionService {
                 default:
                     break
                 }
-            } else if section == "peer" && peerSectionIndex == 1 {
+            } else if section == "peer" {
                 switch key {
                 case "publickey":
-                    peerPublicKey = val
+                    currentPeer?.publicKey = val
                 case "presharedkey":
-                    preSharedKey = val
+                    currentPeer?.preSharedKey = val
                 case "endpoint":
-                    endpoint = val
+                    currentPeer?.endpoint = val
                 case "allowedips":
-                    allowedIPs = val.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+                    currentPeer?.allowedIPs = val.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
                 case "persistentkeepalive":
-                    if let ka = Int(val), ka > 0 { keepAlive = ka }
+                    if let ka = Int(val), ka > 0 { currentPeer?.keepAlive = ka }
                 default:
                     break
                 }
             }
         }
+        if let p = currentPeer, !p.publicKey.isEmpty && !p.endpoint.isEmpty {
+            parsedPeers.append(p)
+        }
 
-        guard !privateKey.isEmpty, !peerPublicKey.isEmpty, !endpoint.isEmpty else {
+        guard !privateKey.isEmpty, !parsedPeers.isEmpty else {
             return nil
         }
 
-        var peerDict: [String: Any] = [
-            "publicKey": peerPublicKey,
-            "endpoint": endpoint,
-        ]
-        if !preSharedKey.isEmpty { peerDict["preSharedKey"] = preSharedKey }
-        if keepAlive > 0 { peerDict["keepAlive"] = keepAlive }
-        if !allowedIPs.isEmpty { peerDict["allowedIPs"] = allowedIPs }
+        let peerDicts: [[String: Any]] = parsedPeers.map { p in
+            var dict: [String: Any] = [
+                "publicKey": p.publicKey,
+                "endpoint": p.endpoint,
+            ]
+            if !p.preSharedKey.isEmpty { dict["preSharedKey"] = p.preSharedKey }
+            if p.keepAlive > 0 { dict["keepAlive"] = p.keepAlive }
+            if !p.allowedIPs.isEmpty { dict["allowedIPs"] = p.allowedIPs }
+            return dict
+        }
 
         var wgSettings: [String: Any] = [
             "secretKey": privateKey,
             "address": addresses.isEmpty ? ["172.16.0.2/32"] : addresses,
-            "peers": [peerDict],
+            "peers": peerDicts,
             "mtu": mtu,
         ]
         if reserved.count == 3 {
@@ -1043,6 +1163,7 @@ public enum SubscriptionService {
         var stlsHost = ""
         var stlsPass = ""
         var stlsVer = 3
+        var stlsALPN: [String] = []
 
         if let pluginStr = params["plugin"], pluginStr.lowercased().contains("shadow-tls") || pluginStr.lowercased().contains("shadowtls") {
             for part in pluginStr.split(separator: ";") {
@@ -1054,6 +1175,8 @@ public enum SubscriptionService {
                 case "host", "sni": stlsHost = v
                 case "passwd", "password": stlsPass = v
                 case "version", "v": stlsVer = Int(v) ?? 3
+                case "alpn":
+                    stlsALPN = v.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty && $0.lowercased() != "h3" }
                 default: break
                 }
             }
@@ -1068,11 +1191,19 @@ public enum SubscriptionService {
             } else if let vNum = (obj["version"] as? NSNumber)?.intValue {
                 stlsVer = vNum
             }
+            if let alpnArr = obj["alpn"] as? [String] {
+                stlsALPN = alpnArr.filter { !$0.isEmpty && $0.lowercased() != "h3" }
+            }
         }
 
         guard stlsVer == 1 || !stlsPass.isEmpty else { return nil }
 
         let allowInsecure = ["1", "true", "yes"].contains((params["insecure"] ?? params["allow_insecure"] ?? params["allowinsecure"] ?? "").lowercased())
+        let disableSNI = ["1", "true", "yes"].contains((params["disable_sni"] ?? "").lowercased())
+        let fp = params["fp"] ?? params["fingerprint"] ?? "chrome"
+        if stlsALPN.isEmpty, let qAlpn = params["alpn"], !qAlpn.isEmpty {
+            stlsALPN = qAlpn.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty && $0.lowercased() != "h3" }
+        }
 
         let spec = ExtraCoreNodeSpec(
             proto: .shadowtls,
@@ -1080,6 +1211,9 @@ public enum SubscriptionService {
             port: port,
             password: stlsPass,
             sni: stlsHost.isEmpty ? host : stlsHost,
+            disableSNI: disableSNI,
+            alpn: stlsALPN,
+            utlsFingerprint: fp,
             skipCertVerify: allowInsecure,
             shadowTLSVersion: max(1, min(3, stlsVer)),
             innerSSMethod: ssMethod,
@@ -1099,7 +1233,7 @@ public enum SubscriptionService {
         return ServerNode(
             name: finalName,
             kind: .outbound,
-            protocolName: "SHADOWTLS V3",
+            protocolName: "SHADOWTLS V\(spec.shadowTLSVersion)",
             address: host,
             port: port,
             transport: "TCP",
@@ -1704,7 +1838,7 @@ public enum SubscriptionService {
         }
 
         let ignoredTypes: Set<String> = ["direct", "block", "dns", "selector", "urltest", "url-test", "fallback", "load-balance"]
-        var builtNodes: [ServerNode] = []
+        var builtEntries: [(node: ServerNode, detourRef: String)] = []
         for (idx, item) in items.enumerated() {
             let typeName = ((item["type"] as? String) ?? "").lowercased()
             if typeName.isEmpty || ignoredTypes.contains(typeName) || typeName == "shadowtls" {
@@ -1718,10 +1852,13 @@ public enum SubscriptionService {
                 groupName: groupName,
                 fallbackIndex: idx + 1
             ) {
-                builtNodes.append(node)
+                let rawDetour = ((item["detour"] as? String) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+                let isShadowTLSDetour = !rawDetour.isEmpty && (((byTag[rawDetour]?["type"] as? String) ?? "").lowercased() == "shadowtls")
+                builtEntries.append((node: node, detourRef: isShadowTLSDetour ? "" : rawDetour))
             }
         }
-        return builtNodes.isEmpty ? nil : builtNodes
+        guard !builtEntries.isEmpty else { return nil }
+        return linkImportedBatchChainDetours(builtEntries)
     }
 
     public static func parseClashProxiesYAML(
@@ -1730,7 +1867,7 @@ public enum SubscriptionService {
         groupName: String = "默认分组"
     ) throws -> [ServerNode] {
         let proxyDicts = extractClashProxyDictionaries(from: yamlText)
-        var results: [ServerNode] = []
+        var builtEntries: [(node: ServerNode, detourRef: String)] = []
         for (idx, dict) in proxyDicts.enumerated() {
             if let node = try convertUnifiedProxyMapToNode(
                 dict,
@@ -1740,10 +1877,51 @@ public enum SubscriptionService {
                 groupName: groupName,
                 fallbackIndex: idx + 1
             ) {
-                results.append(node)
+                let dialerRef = ((dict["dialer-proxy"] as? String) ?? (dict["detour"] as? String) ?? "")
+                    .trimmingCharacters(in: .whitespacesAndNewlines)
+                builtEntries.append((node: node, detourRef: dialerRef))
             }
         }
-        return results
+        return linkImportedBatchChainDetours(builtEntries)
+    }
+
+    private static func linkImportedBatchChainDetours(
+        _ entries: [(node: ServerNode, detourRef: String)]
+    ) -> [ServerNode] {
+        var tagToID: [String: UUID] = [:]
+        for item in entries where !item.node.name.isEmpty {
+            tagToID[item.node.name] = item.node.id
+        }
+        return entries.map { entry in
+            var node = entry.node
+            guard !entry.detourRef.isEmpty,
+                  node.engineKind == .xray,
+                  let targetID = tagToID[entry.detourRef],
+                  targetID != node.id,
+                  let data = node.jsonText.data(using: .utf8),
+                  var obj = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else {
+                return node
+            }
+            var stream = (obj["streamSettings"] as? [String: Any]) ?? [:]
+            if stream["network"] == nil { stream["network"] = "tcp" }
+            var sockopt = (stream["sockopt"] as? [String: Any]) ?? [:]
+            sockopt["dialerProxy"] = "chain-hop-\(targetID.uuidString)"
+            stream["sockopt"] = sockopt
+            obj["streamSettings"] = stream
+            if let pretty = try? JSONSerialization.data(
+                withJSONObject: obj,
+                options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
+            ), let str = String(data: pretty, encoding: .utf8) {
+                node.jsonText = str
+            }
+            return node
+        }
+    }
+
+    private static func isHexSha256(_ raw: String) -> Bool {
+        let cleaned = raw.replacingOccurrences(of: ":", with: "").replacingOccurrences(of: "-", with: "")
+        guard cleaned.count == 64 else { return false }
+        return cleaned.allSatisfy(\.isHexDigit)
     }
 
     private static func convertUnifiedProxyMapToNode(
@@ -1792,9 +1970,31 @@ public enum SubscriptionService {
             let s = str("servername", "sni")
             return s.isEmpty ? host : s
         }()
+        // Strictly separate 64-hex certificate SHA-256 fingerprint (`fingerprint` in Clash / `pcs`) from uTLS `client-fingerprint`!
+        let certPinSha256: String = {
+            let rawFP = str("fingerprint", "pcs", "pinSHA256")
+            if isHexSha256(rawFP) {
+                return rawFP.replacingOccurrences(of: ":", with: "").replacingOccurrences(of: "-", with: "").lowercased()
+            }
+            if let pins = tlsObj?["certificate_public_key_sha256"] as? [String], let first = pins.first, !first.isEmpty {
+                return first
+            }
+            return ""
+        }()
         let utlsFP: String = {
             if let u = tlsObj?["utls"] as? [String: Any], let fp = u["fingerprint"] as? String, !fp.isEmpty { return fp }
-            return str("client-fingerprint", "fingerprint")
+            let clientFP = str("client-fingerprint")
+            if !clientFP.isEmpty { return clientFP }
+            let cand = str("fingerprint")
+            return (!cand.isEmpty && !isHexSha256(cand)) ? cand : ""
+        }()
+        let verifyCertName = str("vcn", "verify-peer-cert-by-name", "verifyPeerCertByName")
+        let echConfigList: String = {
+            if let ech = (tlsObj?["ech"] as? [String: Any]) ?? (raw["ech-opts"] as? [String: Any]) {
+                if let cfgStr = ech["config"] as? String, !cfgStr.isEmpty { return cfgStr }
+                if let cfgArr = ech["config"] as? [String], !cfgArr.isEmpty { return cfgArr.joined(separator: "\n") }
+            }
+            return ""
         }()
         let skipVerify: Bool = {
             if let ins = tlsObj?["insecure"] as? Bool { return ins }
@@ -1807,6 +2007,17 @@ public enum SubscriptionService {
             }
             return []
         }()
+
+        func buildXrayTLSDict(defaultALPN: [String] = [], includeUTLS: Bool = true) -> [String: Any] {
+            var dict: [String: Any] = ["serverName": sni]
+            if includeUTLS && !utlsFP.isEmpty { dict["fingerprint"] = utlsFP }
+            let alpns = alpnList.isEmpty ? defaultALPN : alpnList
+            if !alpns.isEmpty { dict["alpn"] = alpns }
+            if !certPinSha256.isEmpty { dict["pinnedPeerCertSha256"] = certPinSha256 }
+            if !verifyCertName.isEmpty { dict["verifyPeerCertByName"] = verifyCertName }
+            if !echConfigList.isEmpty { dict["echConfigList"] = echConfigList }
+            return dict
+        }
 
         // 1. ExtraCore Protocols (`tuic`, `anytls`, `ssh`, or `ss`/`shadowsocks` over `shadow-tls` / `shadowtls` detour)
         if typeName == "tuic" {
@@ -1825,7 +2036,8 @@ public enum SubscriptionService {
                 sni: sni,
                 disableSNI: (tlsObj?["disable_sni"] as? Bool) ?? boolVal("disable-sni"),
                 alpn: alpnList.isEmpty ? ["h3"] : alpnList,
-                skipCertVerify: skipVerify
+                skipCertVerify: skipVerify,
+                tuicHeartbeat: str("heartbeat", "heartbeat-interval")
             )
             let json = try MultiEngineEnvelopeParser.encodePrettyJSON(spec)
             return try buildNodeFromMultiEngineJSON(json, subscriptionID: subscriptionID, groupName: groupName, fallbackName: name)
@@ -1834,6 +2046,7 @@ public enum SubscriptionService {
         if typeName == "anytls" {
             let pw = str("password")
             guard !host.isEmpty, !pw.isEmpty else { return nil }
+            let padScheme = (raw["padding_scheme"] as? [String]) ?? (raw["padding-scheme"] as? [String]) ?? []
             let spec = ExtraCoreNodeSpec(
                 proto: .anytls,
                 server: host,
@@ -1844,7 +2057,10 @@ public enum SubscriptionService {
                 alpn: alpnList,
                 utlsFingerprint: utlsFP.isEmpty ? "chrome" : utlsFP,
                 skipCertVerify: skipVerify,
-                minIdleSession: intVal("min_idle_session", "min-idle-session", fallback: 0)
+                minIdleSession: intVal("min_idle_session", "min-idle-session", fallback: 0),
+                idleSessionCheckInterval: str("idle_session_check_interval", "idle-session-check-interval"),
+                idleSessionTimeout: str("idle_session_timeout", "idle-session-timeout"),
+                paddingScheme: padScheme
             )
             let json = try MultiEngineEnvelopeParser.encodePrettyJSON(spec)
             return try buildNodeFromMultiEngineJSON(json, subscriptionID: subscriptionID, groupName: groupName, fallbackName: name)
@@ -1852,15 +2068,29 @@ public enum SubscriptionService {
 
         if typeName == "ssh" {
             guard !host.isEmpty else { return nil }
+            let pemKey: String = {
+                if let arr = (raw["private_key"] as? [String]) ?? (raw["private-key"] as? [String]), !arr.isEmpty {
+                    return arr.joined(separator: "\n")
+                }
+                return str("private_key", "private-key")
+            }()
+            let hostKeys: [String] = {
+                if let arr = (raw["host_key"] as? [String]) ?? (raw["host-key"] as? [String]) { return arr }
+                let single = str("host_key", "host-key")
+                return single.isEmpty ? [] : [single]
+            }()
+            let hostKeyAlgos = (raw["host_key_algorithms"] as? [String]) ?? (raw["host-key-algorithms"] as? [String]) ?? []
             let spec = ExtraCoreNodeSpec(
                 proto: .ssh,
                 server: host,
                 port: intVal("server_port", "port", fallback: 22),
                 password: str("password"),
                 sshUser: str("user", "username").isEmpty ? "root" : str("user", "username"),
-                sshPrivateKeyPEM: str("private_key", "private-key"),
+                sshPrivateKeyPEM: pemKey,
                 sshPrivateKeyPassphrase: str("private_key_passphrase", "private-key-passphrase"),
-                sshClientVersion: str("client_version", "client-version")
+                sshClientVersion: str("client_version", "client-version"),
+                sshHostKeys: hostKeys,
+                sshHostKeyAlgorithms: hostKeyAlgos
             )
             let json = try MultiEngineEnvelopeParser.encodePrettyJSON(spec)
             return try buildNodeFromMultiEngineJSON(json, subscriptionID: subscriptionID, groupName: groupName, fallbackName: name)
@@ -1876,14 +2106,18 @@ public enum SubscriptionService {
                 let stlsHost = (pOpts["host"] as? String) ?? sni
                 let stlsPass = (pOpts["password"] as? String) ?? ""
                 let stlsVer = (pOpts["version"] as? NSNumber)?.intValue ?? Int((pOpts["version"] as? String) ?? "3") ?? 3
+                let stlsALPN = (pOpts["alpn"] as? [String]) ?? alpnList
+                let stlsFP = (pOpts["client-fingerprint"] as? String) ?? utlsFP
+                let stlsSkip = (pOpts["skip-cert-verify"] as? Bool) ?? skipVerify
                 let spec = ExtraCoreNodeSpec(
                     proto: .shadowtls,
                     server: host,
                     port: port,
                     password: stlsPass,
                     sni: stlsHost,
-                    utlsFingerprint: utlsFP.isEmpty ? "chrome" : utlsFP,
-                    skipCertVerify: skipVerify,
+                    alpn: stlsALPN,
+                    utlsFingerprint: stlsFP.isEmpty ? "chrome" : stlsFP,
+                    skipCertVerify: stlsSkip,
                     shadowTLSVersion: max(1, min(3, stlsVer)),
                     innerSSMethod: method,
                     innerSSPassword: pw
@@ -1901,13 +2135,19 @@ public enum SubscriptionService {
                 let stlsVer = (stlsDict["version"] as? NSNumber)?.intValue ?? 3
                 let stlsTLS = stlsDict["tls"] as? [String: Any]
                 let stlsSNI = (stlsTLS?["server_name"] as? String) ?? stlsHost
+                let stlsDisableSNI = (stlsTLS?["disable_sni"] as? Bool) ?? false
                 let stlsInsecure = (stlsTLS?["insecure"] as? Bool) ?? false
+                let stlsALPN = (stlsTLS?["alpn"] as? [String]) ?? []
+                let stlsFP = ((stlsTLS?["utls"] as? [String: Any])?["fingerprint"] as? String) ?? "chrome"
                 let spec = ExtraCoreNodeSpec(
                     proto: .shadowtls,
                     server: stlsHost,
                     port: stlsPort,
                     password: stlsPass,
                     sni: stlsSNI,
+                    disableSNI: stlsDisableSNI,
+                    alpn: stlsALPN,
+                    utlsFingerprint: stlsFP,
                     skipCertVerify: stlsInsecure,
                     shadowTLSVersion: max(1, min(3, stlsVer)),
                     innerSSMethod: method,
@@ -1918,17 +2158,29 @@ public enum SubscriptionService {
             }
 
             guard !host.isEmpty else { return nil }
-            var settings: [String: Any] = [
+            let settings: [String: Any] = [
                 "address": host,
                 "port": port,
                 "method": method,
                 "password": pw,
             ]
-            if boolVal("udp-over-tcp", "udp_over_tcp") || (raw["udp_over_tcp"] is [String: Any]) {
-                settings["uot"] = true
-                settings["UoTVersion"] = 2
+            var outbound: [String: Any] = ["tag": name, "protocol": "shadowsocks", "settings": settings]
+            if pluginName.contains("v2ray-plugin") || pluginName.contains("obfs"),
+               let pOpts = raw["plugin-opts"] as? [String: Any] {
+                let pMode = ((pOpts["mode"] as? String) ?? "websocket").lowercased()
+                if pMode == "websocket" || pMode == "ws" {
+                    var ws: [String: Any] = ["path": (pOpts["path"] as? String) ?? "/"]
+                    if let ph = pOpts["host"] as? String, !ph.isEmpty { ws["host"] = ph }
+                    var st: [String: Any] = ["network": "ws", "wsSettings": ws]
+                    if (pOpts["tls"] as? Bool) == true || tlsEnabled {
+                        st["security"] = "tls"
+                        var td = buildXrayTLSDict()
+                        if let ph = pOpts["host"] as? String, !ph.isEmpty, sni == host { td["serverName"] = ph }
+                        st["tlsSettings"] = td
+                    }
+                    outbound["streamSettings"] = st
+                }
             }
-            let outbound: [String: Any] = ["tag": name, "protocol": "shadowsocks", "settings": settings]
             var node = try ServerNode.fromOutboundDictionary(outbound, subscriptionID: subscriptionID, groupName: groupName, fallbackIndex: fallbackIndex)
             node.name = name
             node.shareLink = (try? LibXrayBridge.invokeSync(["apiVersion": 3, "method": "convertXrayJsonToShareLinks", "payload": ["xrayJson": "{\"outbounds\":[\(node.jsonText)]}"]])["links"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -1939,11 +2191,7 @@ public enum SubscriptionService {
         if typeName == "hysteria2" || typeName == "hy2" {
             guard !host.isEmpty else { return nil }
             let pw = str("password")
-            var tlsDict: [String: Any] = ["serverName": sni, "alpn": alpnList.isEmpty ? ["h3"] : alpnList]
-            let pin = str("fingerprint")
-            if pin.replacingOccurrences(of: ":", with: "").count == 64 {
-                tlsDict["pinnedPeerCertSha256"] = pin.replacingOccurrences(of: ":", with: "").lowercased()
-            }
+            let tlsDict = buildXrayTLSDict(defaultALPN: ["h3"], includeUTLS: false)
             var fm: [String: Any] = [:]
             let upRaw = LibXrayBridge.normalizeBandwidthToken(str("up", "up_mbps"))
             let downRaw = LibXrayBridge.normalizeBandwidthToken(str("down", "down_mbps"))
@@ -1962,7 +2210,15 @@ public enum SubscriptionService {
             }
             let hop = str("ports", "mport")
             if !hop.isEmpty {
-                udpMasks.append(["type": "udphop", "settings": ["remotePorts": hop, "interval": "30", "mode": "intervalLocal,intervalRemote"]])
+                let hopInterval = str("hop-interval", "hop_interval").isEmpty ? "30" : str("hop-interval", "hop_interval").filter { $0.isNumber || $0 == "-" }
+                udpMasks.append([
+                    "type": "udphop",
+                    "settings": [
+                        "remotePorts": hop,
+                        "interval": hopInterval.isEmpty ? "30" : hopInterval,
+                        "mode": "intervalLocal,intervalRemote",
+                    ],
+                ])
             }
             if !udpMasks.isEmpty { fm["udp"] = udpMasks }
 
@@ -1985,20 +2241,78 @@ public enum SubscriptionService {
             return node
         }
 
-        // 3. WireGuard (`wireguard`)
+        // 2b. MASQUE (`masque`)
+        if typeName == "masque" {
+            guard !host.isEmpty else { return nil }
+            let rdns = (raw["remote_dns"] as? [String]) ?? (raw["remoteDNS"] as? [String]) ?? ["1.1.1.1"]
+            var mq: [String: Any] = [:]
+            if let warp = raw["warp"] as? [String: Any] {
+                mq["warp"] = warp
+            } else {
+                mq["host"] = str("host").isEmpty ? sni : str("host")
+                mq["path"] = str("path").isEmpty ? "/.well-known/masque/ip/{target}/{ipproto}/" : str("path")
+                let u = str("username", "user")
+                let p = str("password", "pass")
+                if !u.isEmpty { mq["user"] = u }
+                if !p.isEmpty { mq["pass"] = p }
+            }
+            let outbound: [String: Any] = [
+                "tag": name,
+                "protocol": "masque",
+                "settings": ["address": host, "port": port, "remoteDNS": rdns],
+                "streamSettings": [
+                    "network": "masque",
+                    "security": "tls",
+                    "tlsSettings": buildXrayTLSDict(defaultALPN: ["h3"], includeUTLS: false),
+                    "masqueSettings": mq,
+                ],
+            ]
+            var node = try ServerNode.fromOutboundDictionary(outbound, subscriptionID: subscriptionID, groupName: groupName, fallbackIndex: fallbackIndex)
+            node.name = name
+            return node
+        }
+
+        // 3. WireGuard (`wireguard`) — supports single-peer and multi-peer manifests
         if typeName == "wireguard" {
             let priv = str("private_key", "private-key")
-            var pub = str("peer_public_key", "public-key")
-            var psk = str("pre_shared_key", "pre-shared-key")
+            guard !priv.isEmpty else { return nil }
             var reserved = (raw["reserved"] as? [Int]) ?? parseWireGuardReserved(str("reserved"))
-            if let firstPeer = (raw["peers"] as? [[String: Any]])?.first {
-                if host.isEmpty { host = (firstPeer["server"] as? String) ?? (firstPeer["address"] as? String) ?? "" }
-                if let pp = (firstPeer["server_port"] as? NSNumber)?.intValue ?? (firstPeer["port"] as? NSNumber)?.intValue { port = pp }
-                if pub.isEmpty { pub = (firstPeer["public_key"] as? String) ?? (firstPeer["public-key"] as? String) ?? "" }
-                if psk.isEmpty { psk = (firstPeer["pre_shared_key"] as? String) ?? (firstPeer["pre-shared-key"] as? String) ?? "" }
-                if reserved.isEmpty, let pr = firstPeer["reserved"] as? [Int] { reserved = pr }
+            var peerDicts: [[String: Any]] = []
+            if let rawPeers = raw["peers"] as? [[String: Any]], !rawPeers.isEmpty {
+                for p in rawPeers {
+                    let pHost = ((p["server"] as? String) ?? (p["address"] as? String) ?? host).trimmingCharacters(in: .whitespacesAndNewlines)
+                    let pPort = (p["server_port"] as? NSNumber)?.intValue ?? (p["port"] as? NSNumber)?.intValue ?? port
+                    let pPub = ((p["public_key"] as? String) ?? (p["public-key"] as? String) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+                    guard !pHost.isEmpty, !pPub.isEmpty else { continue }
+                    let epHost = (pHost.contains(":") && !pHost.hasPrefix("[")) ? "[\(pHost)]" : pHost
+                    var pd: [String: Any] = ["publicKey": pPub, "endpoint": "\(epHost):\(pPort)"]
+                    if let psk = ((p["pre_shared_key"] as? String) ?? (p["pre-shared-key"] as? String))?.trimmingCharacters(in: .whitespacesAndNewlines), !psk.isEmpty {
+                        pd["preSharedKey"] = psk
+                    }
+                    if let ka = (p["persistent_keepalive_interval"] as? NSNumber)?.intValue ?? (p["persistent-keepalive"] as? NSNumber)?.intValue, ka > 0 {
+                        pd["keepAlive"] = ka
+                    }
+                    if let aips = (p["allowed_ips"] as? [String]) ?? (p["allowed-ips"] as? [String]), !aips.isEmpty {
+                        pd["allowedIPs"] = aips
+                    }
+                    if reserved.isEmpty, let pr = p["reserved"] as? [Int] { reserved = pr }
+                    peerDicts.append(pd)
+                }
+            } else {
+                let pub = str("peer_public_key", "public-key")
+                let psk = str("pre_shared_key", "pre-shared-key")
+                guard !host.isEmpty, !pub.isEmpty else { return nil }
+                let endpointHost = host.contains(":") && !host.hasPrefix("[") ? "[\(host)]" : host
+                var peer: [String: Any] = ["publicKey": pub, "endpoint": "\(endpointHost):\(port)"]
+                if !psk.isEmpty { peer["preSharedKey"] = psk }
+                let ka = intVal("persistent-keepalive", "persistent_keepalive_interval", fallback: 0)
+                if ka > 0 { peer["keepAlive"] = ka }
+                if let aips = (raw["allowed-ips"] as? [String]) ?? (raw["allowed_ips"] as? [String]), !aips.isEmpty {
+                    peer["allowedIPs"] = aips
+                }
+                peerDicts.append(peer)
             }
-            guard !host.isEmpty, !priv.isEmpty, !pub.isEmpty else { return nil }
+            guard !peerDicts.isEmpty else { return nil }
             var addrs: [String] = []
             if let arr = (raw["local_address"] as? [String]) ?? (raw["address"] as? [String]) {
                 addrs = arr
@@ -2008,13 +2322,10 @@ public enum SubscriptionService {
                 if !ip4.isEmpty { addrs.append(ip4.contains("/") ? ip4 : "\(ip4)/32") }
                 if !ip6.isEmpty { addrs.append(ip6.contains("/") ? ip6 : "\(ip6)/128") }
             }
-            let endpointHost = host.contains(":") && !host.hasPrefix("[") ? "[\(host)]" : host
-            var peer: [String: Any] = ["publicKey": pub, "endpoint": "\(endpointHost):\(port)"]
-            if !psk.isEmpty { peer["preSharedKey"] = psk }
             var wgSettings: [String: Any] = [
                 "secretKey": priv,
                 "address": addrs.isEmpty ? ["172.16.0.2/32"] : addrs,
-                "peers": [peer],
+                "peers": peerDicts,
                 "mtu": intVal("mtu", fallback: 1420),
             ]
             if reserved.count == 3 { wgSettings["reserved"] = reserved }
@@ -2025,7 +2336,7 @@ public enum SubscriptionService {
             return node
         }
 
-        // 4. SOCKS5 & HTTP(S)
+        // 4. SOCKS5 & HTTP(S) (including SOCKS5 over TLS!)
         if typeName == "socks5" || typeName == "socks" || typeName == "http" {
             guard !host.isEmpty else { return nil }
             let isSocks = typeName.hasPrefix("socks")
@@ -2044,8 +2355,12 @@ public enum SubscriptionService {
                 "protocol": isSocks ? "socks" : "http",
                 "settings": settings,
             ]
-            if !isSocks && tlsEnabled {
-                outbound["streamSettings"] = ["network": "tcp", "security": "tls", "tlsSettings": ["serverName": sni]]
+            if tlsEnabled {
+                outbound["streamSettings"] = [
+                    "network": "tcp",
+                    "security": "tls",
+                    "tlsSettings": buildXrayTLSDict(includeUTLS: isSocks),
+                ]
             }
             var node = try ServerNode.fromOutboundDictionary(outbound, subscriptionID: subscriptionID, groupName: groupName, fallbackIndex: fallbackIndex)
             node.name = name
@@ -2053,7 +2368,7 @@ public enum SubscriptionService {
             return node
         }
 
-        // 5. VLESS, VMess, Trojan (with TCP / WS / gRPC / HTTPUpgrade / XHTTP + Reality / TLS)
+        // 5. VLESS, VMess, Trojan (with TCP / WS / gRPC / HTTPUpgrade / XHTTP / mKCP + Reality / TLS + v26 Multiplex)
         if typeName == "vless" || typeName == "vmess" || typeName == "trojan" {
             guard !host.isEmpty else { return nil }
             let transportObj = raw["transport"] as? [String: Any]
@@ -2063,18 +2378,31 @@ public enum SubscriptionService {
             switch rawNet {
             case "ws":
                 let wsOpts = (raw["ws-opts"] as? [String: Any]) ?? transportObj ?? [:]
-                let path = (wsOpts["path"] as? String) ?? "/"
-                let headers = wsOpts["headers"] as? [String: Any]
-                let wsHost = (headers?["Host"] as? String) ?? (headers?["host"] as? String) ?? ""
-                if boolVal("v2ray-http-upgrade") {
+                var path = (wsOpts["path"] as? String) ?? "/"
+                let edVal = (wsOpts["max-early-data"] as? NSNumber)?.intValue ?? (wsOpts["max_early_data"] as? NSNumber)?.intValue ?? 0
+                let edHdr = ((wsOpts["early-data-header-name"] as? String) ?? (wsOpts["early_data_header_name"] as? String) ?? "").lowercased()
+                if edVal > 0 && !path.contains("ed=") && (edHdr.isEmpty || edHdr == "sec-websocket-protocol") {
+                    path += path.contains("?") ? "&ed=\(edVal)" : "?ed=\(edVal)"
+                }
+                var rawHeaders = (wsOpts["headers"] as? [String: Any]) ?? [:]
+                let wsHost = ((wsOpts["host"] as? String) ?? (rawHeaders["Host"] as? String) ?? (rawHeaders["host"] as? String) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+                rawHeaders.removeValue(forKey: "Host")
+                rawHeaders.removeValue(forKey: "host")
+                var cleanHeaders: [String: String] = [:]
+                for (hk, hv) in rawHeaders {
+                    if let hs = hv as? String { cleanHeaders[hk] = hs }
+                }
+                if boolVal("v2ray-http-upgrade") || (wsOpts["v2ray-http-upgrade"] as? Bool) == true {
                     stream["network"] = "httpupgrade"
                     var hu: [String: Any] = ["path": path]
                     if !wsHost.isEmpty { hu["host"] = wsHost }
+                    if !cleanHeaders.isEmpty { hu["headers"] = cleanHeaders }
                     stream["httpupgradeSettings"] = hu
                 } else {
                     stream["network"] = "ws"
                     var ws: [String: Any] = ["path": path]
                     if !wsHost.isEmpty { ws["host"] = wsHost }
+                    if !cleanHeaders.isEmpty { ws["headers"] = cleanHeaders }
                     stream["wsSettings"] = ws
                 }
             case "httpupgrade":
@@ -2082,18 +2410,79 @@ public enum SubscriptionService {
                 stream["network"] = "httpupgrade"
                 var hu: [String: Any] = ["path": (huOpts["path"] as? String) ?? "/"]
                 if let h = huOpts["host"] as? String, !h.isEmpty { hu["host"] = h }
+                if let rawH = huOpts["headers"] as? [String: Any] {
+                    var cleanH: [String: String] = [:]
+                    for (hk, hv) in rawH where hk.lowercased() != "host" {
+                        if let hs = hv as? String { cleanH[hk] = hs }
+                    }
+                    if !cleanH.isEmpty { hu["headers"] = cleanH }
+                }
                 stream["httpupgradeSettings"] = hu
             case "grpc":
                 let gOpts = (raw["grpc-opts"] as? [String: Any]) ?? transportObj ?? [:]
                 let svc = (gOpts["grpc-service-name"] as? String) ?? (gOpts["service_name"] as? String) ?? ""
+                let multi = (gOpts["multi-mode"] as? Bool) ?? (gOpts["multiMode"] as? Bool) ?? false
+                let auth = ((gOpts["authority"] as? String) ?? (gOpts["grpc-authority"] as? String) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
                 stream["network"] = "grpc"
-                stream["grpcSettings"] = ["serviceName": svc, "multiMode": false]
+                var grpc: [String: Any] = ["serviceName": svc, "multiMode": multi]
+                if !auth.isEmpty { grpc["authority"] = auth }
+                stream["grpcSettings"] = grpc
             case "xhttp", "splithttp":
-                let xOpts = (raw["xhttp-opts"] as? [String: Any]) ?? transportObj ?? [:]
+                let xOpts = (raw["xhttp-opts"] as? [String: Any]) ?? (raw["splithttp-opts"] as? [String: Any]) ?? transportObj ?? [:]
                 stream["network"] = "xhttp"
                 var xh: [String: Any] = ["path": (xOpts["path"] as? String) ?? "/", "mode": (xOpts["mode"] as? String) ?? "auto"]
-                if let h = xOpts["host"] as? String, !h.isEmpty { xh["host"] = h }
+                var xHost = ((xOpts["host"] as? String) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+                if let rawH = xOpts["headers"] as? [String: Any] {
+                    var cleanH: [String: String] = [:]
+                    for (hk, hv) in rawH {
+                        if hk.lowercased() == "host" {
+                            if xHost.isEmpty, let hs = hv as? String { xHost = hs }
+                        } else if let hs = hv as? String {
+                            cleanH[hk] = hs
+                        }
+                    }
+                    if !cleanH.isEmpty { xh["headers"] = cleanH }
+                }
+                if !xHost.isEmpty { xh["host"] = xHost }
+                var extra = (xOpts["extra"] as? [String: Any]) ?? [:]
+                for ek in ["xmux", "downloadSettings", "noGRPCHeader", "xPaddingBytes", "scMaxEachPostBytes", "scMinPostsIntervalMs"] {
+                    if extra[ek] == nil, let ev = xOpts[ek] {
+                        extra[ek] = ev
+                    }
+                }
+                if !extra.isEmpty { xh["extra"] = extra }
                 stream["xhttpSettings"] = xh
+            case "kcp", "mkcp":
+                let kOpts = (raw["kcp-opts"] as? [String: Any]) ?? transportObj ?? [:]
+                stream["network"] = "kcp"
+                var kcp: [String: Any] = [
+                    "mtu": (kOpts["mtu"] as? NSNumber)?.intValue ?? 1350,
+                    "tti": (kOpts["tti"] as? NSNumber)?.intValue ?? 50,
+                    "uplinkCapacity": (kOpts["uplink-capacity"] as? NSNumber)?.intValue ?? (kOpts["uplinkCapacity"] as? NSNumber)?.intValue ?? 5,
+                    "downlinkCapacity": (kOpts["downlink-capacity"] as? NSNumber)?.intValue ?? (kOpts["downlinkCapacity"] as? NSNumber)?.intValue ?? 20,
+                ]
+                if let hdr = (kOpts["header-type"] as? String) ?? ((kOpts["header"] as? [String: Any])?["type"] as? String), !hdr.isEmpty {
+                    kcp["header"] = ["type": hdr]
+                }
+                if let seed = kOpts["seed"] as? String, !seed.isEmpty {
+                    kcp["seed"] = seed
+                }
+                stream["kcpSettings"] = kcp
+            case "http", "h2":
+                let hOpts = (raw["h2-opts"] as? [String: Any]) ?? (raw["http-opts"] as? [String: Any]) ?? transportObj ?? [:]
+                let path = ((hOpts["path"] as? [String])?.first) ?? (hOpts["path"] as? String) ?? "/"
+                let hHost = ((hOpts["host"] as? [String])?.first) ?? (hOpts["host"] as? String) ?? ""
+                if tlsEnabled {
+                    stream["network"] = "xhttp"
+                    var xh: [String: Any] = ["path": path, "mode": "stream-one"]
+                    if !hHost.isEmpty { xh["host"] = hHost }
+                    stream["xhttpSettings"] = xh
+                } else {
+                    stream["network"] = "tcp"
+                    var req: [String: Any] = ["path": [path]]
+                    if !hHost.isEmpty { req["headers"] = ["Host": [hHost]] }
+                    stream["tcpSettings"] = ["header": ["type": "http", "request": req]]
+                }
             default:
                 stream["network"] = "tcp"
             }
@@ -2102,30 +2491,38 @@ public enum SubscriptionService {
             let realityPubKey = (realityObj?["public_key"] as? String) ?? (realityObj?["public-key"] as? String) ?? ""
             if !realityPubKey.isEmpty {
                 stream["security"] = "reality"
-                stream["realitySettings"] = [
+                let rawSpider = ((realityObj?["spider-x"] as? String) ?? (realityObj?["spiderX"] as? String) ?? "/").trimmingCharacters(in: .whitespacesAndNewlines)
+                var realityDict: [String: Any] = [
                     "serverName": sni,
                     "fingerprint": utlsFP.isEmpty ? "chrome" : utlsFP,
                     "password": realityPubKey,
                     "shortId": (realityObj?["short_id"] as? String) ?? (realityObj?["short-id"] as? String) ?? "",
-                    "spiderX": "/",
+                    "spiderX": rawSpider.hasPrefix("/") ? rawSpider : "/\(rawSpider)",
                 ]
+                let mldsa = ((realityObj?["mldsa65-verify"] as? String) ?? (realityObj?["mldsa65Verify"] as? String) ?? (realityObj?["pqv"] as? String) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+                if !mldsa.isEmpty {
+                    realityDict["mldsa65Verify"] = mldsa
+                }
+                stream["realitySettings"] = realityDict
             } else if tlsEnabled || typeName == "trojan" {
                 stream["security"] = "tls"
-                var tlsDict: [String: Any] = ["serverName": sni]
-                if !utlsFP.isEmpty { tlsDict["fingerprint"] = utlsFP }
-                if !alpnList.isEmpty { tlsDict["alpn"] = alpnList }
-                stream["tlsSettings"] = tlsDict
+                stream["tlsSettings"] = buildXrayTLSDict()
             } else {
                 stream["security"] = "none"
             }
 
+            if boolVal("tfo", "tcp-fast-open", "tcp_fast_open") {
+                stream["sockopt"] = ["tcpFastOpen": true]
+            }
+
             var settings: [String: Any] = ["address": host, "port": port]
+            let flow = str("flow")
             if typeName == "vless" {
                 let id = str("uuid")
                 guard !id.isEmpty else { return nil }
                 settings["id"] = id
-                settings["encryption"] = "none"
-                let flow = str("flow")
+                let vlessEnc = str("encryption")
+                settings["encryption"] = vlessEnc.isEmpty ? "none" : vlessEnc
                 if !flow.isEmpty { settings["flow"] = flow }
             } else if typeName == "vmess" {
                 let id = str("uuid")
@@ -2138,12 +2535,31 @@ public enum SubscriptionService {
                 settings["password"] = pw
             }
 
-            let outbound: [String: Any] = [
+            if (typeName == "vless" || typeName == "vmess"),
+               let muxObj = (raw["smux"] as? [String: Any]) ?? (raw["multiplex"] as? [String: Any]),
+               (muxObj["enabled"] as? Bool) == true {
+                let maxStreams = (muxObj["max-streams"] as? NSNumber)?.intValue
+                    ?? (muxObj["max_streams"] as? NSNumber)?.intValue
+                    ?? (muxObj["max-connections"] as? NSNumber)?.intValue
+                    ?? (muxObj["max_connections"] as? NSNumber)?.intValue
+                    ?? 8
+                var mpx: [String: Any] = [
+                    "xudpMaxInnerConns": max(1, min(128, maxStreams * 2)),
+                    "xudpProxyUDP443": "reject",
+                ]
+                if !flow.lowercased().hasPrefix("xtls-rprx-vision") {
+                    mpx["maxInnerConns"] = max(1, min(128, maxStreams))
+                }
+                settings["multiplex"] = mpx
+            }
+
+            let rawOutbound: [String: Any] = [
                 "tag": name,
                 "protocol": typeName,
                 "settings": settings,
                 "streamSettings": stream,
             ]
+            let outbound = LibXrayBridge.normalizeOutboundForXray26(rawOutbound)
             var node = try ServerNode.fromOutboundDictionary(outbound, subscriptionID: subscriptionID, groupName: groupName, fallbackIndex: fallbackIndex)
             node.name = name
             return node

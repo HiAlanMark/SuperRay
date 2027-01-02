@@ -25,6 +25,8 @@ type MixedServer struct {
 	ln         net.Listener
 	ctx        context.Context
 	cancel     context.CancelFunc
+	connsMu    sync.Mutex
+	conns      map[net.Conn]struct{}
 	wg         sync.WaitGroup
 }
 
@@ -35,6 +37,7 @@ func NewMixedServer(listenAddr string, outbound common.OutboundDialer) *MixedSer
 		outbound:   outbound,
 		ctx:        ctx,
 		cancel:     cancel,
+		conns:      make(map[net.Conn]struct{}),
 	}
 }
 
@@ -62,6 +65,11 @@ func (s *MixedServer) Close() error {
 	if s.ln != nil {
 		err = s.ln.Close()
 	}
+	s.connsMu.Lock()
+	for c := range s.conns {
+		_ = c.Close()
+	}
+	s.connsMu.Unlock()
 	s.wg.Wait()
 	return err
 }
@@ -78,12 +86,22 @@ func (s *MixedServer) acceptLoop() {
 			}
 			continue
 		}
+		s.connsMu.Lock()
+		s.conns[conn] = struct{}{}
+		s.connsMu.Unlock()
+		s.wg.Add(1)
 		go s.handleConn(conn)
 	}
 }
 
 func (s *MixedServer) handleConn(conn net.Conn) {
-	defer conn.Close()
+	defer func() {
+		s.connsMu.Lock()
+		delete(s.conns, conn)
+		s.connsMu.Unlock()
+		_ = conn.Close()
+		s.wg.Done()
+	}()
 	br := bufio.NewReaderSize(conn, 8192)
 	first, err := br.Peek(1)
 	if err != nil {
@@ -141,7 +159,7 @@ func (s *MixedServer) handleSOCKS5(conn net.Conn) {
 		if _, err := conn.Write([]byte{0x05, 0x00, 0x00, 0x01, 0, 0, 0, 0, 0, 0}); err != nil {
 			return
 		}
-		relayBidirectional(conn, remote)
+		relayBidirectional(s.ctx, conn, remote)
 
 	case 0x03: // UDP ASSOCIATE
 		s.handleSOCKS5UDP(conn)
@@ -237,7 +255,19 @@ func (s *MixedServer) handleSOCKS5UDP(tcpConn net.Conn) {
 		}
 	}()
 
-	// Keep alive while control TCP connection stays open
+	// Keep alive while control TCP connection stays open OR until UDP session terminates
+	go func() {
+		select {
+		case <-done:
+			_ = tcpConn.Close()
+			_ = udpLn.Close()
+		case <-s.ctx.Done():
+			closeDone()
+			_ = tcpConn.Close()
+			_ = udpLn.Close()
+		}
+	}()
+
 	var drain [64]byte
 	for {
 		if _, err := tcpConn.Read(drain[:]); err != nil {
@@ -274,7 +304,7 @@ func (s *MixedServer) handleHTTP(conn net.Conn, br *bufio.Reader) {
 		if _, err := io.WriteString(conn, "HTTP/1.1 200 Connection Established\r\n\r\n"); err != nil {
 			return
 		}
-		relayBidirectional(conn, remote)
+		relayBidirectional(s.ctx, conn, remote)
 		return
 	}
 
@@ -314,7 +344,7 @@ func (s *MixedServer) handleHTTP(conn net.Conn, br *bufio.Reader) {
 	if err := req.Write(remote); err != nil {
 		return
 	}
-	relayBidirectional(conn, remote)
+	relayBidirectional(s.ctx, conn, remote)
 }
 
 type bufferedConn struct {
@@ -330,13 +360,27 @@ type halfCloser interface {
 	CloseWrite() error
 }
 
-func relayBidirectional(a, b net.Conn) {
+func relayBidirectional(ctx context.Context, a, b net.Conn) {
+	done := make(chan struct{})
+	go func() {
+		select {
+		case <-ctx.Done():
+			_ = a.Close()
+			_ = b.Close()
+		case <-done:
+		}
+	}()
+
 	var wg sync.WaitGroup
 	wg.Add(2)
 	copySide := func(dst, src net.Conn) {
 		defer wg.Done()
 		buf := make([]byte, 32*1024)
 		_, _ = io.CopyBuffer(dst, src, buf)
+		if ctx.Err() != nil {
+			_ = dst.Close()
+			return
+		}
 		if hc, ok := dst.(halfCloser); ok {
 			_ = hc.CloseWrite()
 		} else {
@@ -346,6 +390,7 @@ func relayBidirectional(a, b net.Conn) {
 	go copySide(b, a)
 	go copySide(a, b)
 	wg.Wait()
+	close(done)
 }
 
 func ParseListenAddr(host string, port int) (string, error) {

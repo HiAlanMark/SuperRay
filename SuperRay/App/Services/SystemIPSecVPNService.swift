@@ -128,8 +128,8 @@ public final class SystemIPSecVPNService {
             ike.deadPeerDetectionRate = .medium
 
             if !spec.ikeEncryption.isEmpty && spec.ikeEncryption.caseInsensitiveCompare("Auto") != .orderedSame {
-                applyIKEv2CryptoSuite(spec.ikeEncryption, to: ike.ikeSecurityAssociationParameters)
-                applyIKEv2CryptoSuite(spec.ikeEncryption, to: ike.childSecurityAssociationParameters)
+                applyIKEv2CryptoSuite(spec.ikeEncryption, to: ike.ikeSecurityAssociationParameters, isChildSA: false)
+                applyIKEv2CryptoSuite(spec.ikeEncryption, to: ike.childSecurityAssociationParameters, isChildSA: true)
             }
 
             switch spec.authStyle {
@@ -209,6 +209,13 @@ public final class SystemIPSecVPNService {
         }
 
         vpnProto.disconnectOnSleep = false
+        if #available(iOS 14.2, macOS 11.0, *) {
+            if !spec.sendAllTraffic {
+                vpnProto.includeAllNetworks = false
+            } else {
+                vpnProto.excludeLocalNetworks = true
+            }
+        }
         vpnManager.protocolConfiguration = vpnProto
         vpnManager.localizedDescription = "SuperRay · \(nodeName)"
         vpnManager.isEnabled = true
@@ -232,28 +239,37 @@ public final class SystemIPSecVPNService {
 
     private func applyIKEv2CryptoSuite(
         _ suite: String,
-        to params: NEVPNIKEv2SecurityAssociationParameters
+        to params: NEVPNIKEv2SecurityAssociationParameters,
+        isChildSA: Bool
     ) {
         switch suite {
         case "ChaCha20Poly1305":
             params.encryptionAlgorithm = .algorithmChaCha20Poly1305
             params.integrityAlgorithm = .SHA256
             params.diffieHellmanGroup = .group14
+        case "AES-128-GCM":
+            params.encryptionAlgorithm = .algorithmAES128GCM
+            params.integrityAlgorithm = .SHA256
+            params.diffieHellmanGroup = .group14
         case "AES-256":
             params.encryptionAlgorithm = .algorithmAES256
             params.integrityAlgorithm = .SHA256
             params.diffieHellmanGroup = .group14
+        case "AES-256-ECP256":
+            params.encryptionAlgorithm = .algorithmAES256GCM
+            params.integrityAlgorithm = .SHA256
+            params.diffieHellmanGroup = .group19
         case "AES-256-GCM-ECP384":
             params.encryptionAlgorithm = .algorithmAES256GCM
             params.integrityAlgorithm = .SHA384
             params.diffieHellmanGroup = .group20
         default:
-            // Standard RFC 7296 / StrongSwan / Windows RRAS / RouterOS compatible AES-256-GCM +PRF-SHA256 + MODP-2048
+            // Standard RFC 7296 / StrongSwan / Windows RRAS / RouterOS compatible AES-256-GCM + PRF-SHA256 + MODP-2048
             params.encryptionAlgorithm = .algorithmAES256GCM
             params.integrityAlgorithm = .SHA256
             params.diffieHellmanGroup = .group14
         }
-        params.lifetimeMinutes = 1440
+        params.lifetimeMinutes = isChildSA ? 480 : 1440
     }
 
     private func broadcastCurrentStatus() {

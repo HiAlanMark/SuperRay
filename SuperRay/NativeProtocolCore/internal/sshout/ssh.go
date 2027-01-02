@@ -1,6 +1,7 @@
 package sshout
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -24,15 +25,21 @@ type Config struct {
 	Password             string          `json:"password"`
 	PrivateKeyRaw        json.RawMessage `json:"private_key"`
 	PrivateKeyPassphrase string          `json:"private_key_passphrase"`
+	HostKey              []string        `json:"host_key"`
+	HostKeyAlgorithms    []string        `json:"host_key_algorithms"`
 	ClientVersion        string          `json:"client_version"`
 }
 
 type Outbound struct {
-	cfg        Config
-	privateKey string
-	mu         sync.Mutex
-	client     *ssh.Client
-	closed     bool
+	cfg          Config
+	privateKey   string
+	signer       ssh.Signer
+	hostKeys     []ssh.PublicKey
+	hostKeyAlgos []string
+	mu           sync.Mutex
+	client       *ssh.Client
+	clientStopCh chan struct{}
+	closed       bool
 }
 
 func New(cfg Config) (*Outbound, error) {
@@ -61,15 +68,50 @@ func New(cfg Config) (*Outbound, error) {
 		}
 	}
 
+	var parsedSigner ssh.Signer
 	if keyPEM != "" {
-		if _, err := parseSSHPrivateKey(keyPEM, cfg.PrivateKeyPassphrase); err != nil {
+		var err error
+		parsedSigner, err = parseSSHPrivateKey(keyPEM, cfg.PrivateKeyPassphrase)
+		if err != nil {
 			return nil, fmt.Errorf("ssh: invalid private key: %w", err)
 		}
 	}
 
+	var parsedHostKeys []ssh.PublicKey
+	var inferredAlgos []string
+	seenAlgo := make(map[string]bool)
+	for idx, rawHK := range cfg.HostKey {
+		cleanHK := strings.TrimSpace(rawHK)
+		if cleanHK == "" {
+			continue
+		}
+		pub, _, _, _, err := ssh.ParseAuthorizedKey([]byte(cleanHK))
+		if err != nil {
+			return nil, fmt.Errorf("ssh: invalid host_key[%d]: %w", idx, err)
+		}
+		parsedHostKeys = append(parsedHostKeys, pub)
+		if t := pub.Type(); !seenAlgo[t] {
+			seenAlgo[t] = true
+			inferredAlgos = append(inferredAlgos, t)
+		}
+	}
+
+	var algos []string
+	for _, a := range cfg.HostKeyAlgorithms {
+		if cleanA := strings.TrimSpace(a); cleanA != "" {
+			algos = append(algos, cleanA)
+		}
+	}
+	if len(algos) == 0 && len(inferredAlgos) > 0 {
+		algos = inferredAlgos
+	}
+
 	return &Outbound{
-		cfg:        cfg,
-		privateKey: keyPEM,
+		cfg:          cfg,
+		privateKey:   keyPEM,
+		signer:       parsedSigner,
+		hostKeys:     parsedHostKeys,
+		hostKeyAlgos: algos,
 	}, nil
 }
 
@@ -87,7 +129,9 @@ func (o *Outbound) Tag() string {
 
 func (o *Outbound) buildClientConfig() (*ssh.ClientConfig, error) {
 	var authMethods []ssh.AuthMethod
-	if o.privateKey != "" {
+	if o.signer != nil {
+		authMethods = append(authMethods, ssh.PublicKeys(o.signer))
+	} else if o.privateKey != "" {
 		signer, err := parseSSHPrivateKey(o.privateKey, o.cfg.PrivateKeyPassphrase)
 		if err != nil {
 			return nil, err
@@ -117,12 +161,27 @@ func (o *Outbound) buildClientConfig() (*ssh.ClientConfig, error) {
 		ver = "SSH-2.0-" + ver
 	}
 
+	hostKeyCb := ssh.InsecureIgnoreHostKey()
+	if len(o.hostKeys) > 0 {
+		allowed := o.hostKeys
+		hostKeyCb = func(hostname string, _ net.Addr, key ssh.PublicKey) error {
+			gotBytes := key.Marshal()
+			for _, exp := range allowed {
+				if bytes.Equal(gotBytes, exp.Marshal()) {
+					return nil
+				}
+			}
+			return fmt.Errorf("ssh: server %s host key (%s) does not match pinned host_key", hostname, key.Type())
+		}
+	}
+
 	return &ssh.ClientConfig{
-		User:            o.cfg.User,
-		Auth:            authMethods,
-		HostKeyCallback: ssh.InsecureIgnoreHostKey(),
-		ClientVersion:   ver,
-		Timeout:         12 * time.Second,
+		User:              o.cfg.User,
+		Auth:              authMethods,
+		HostKeyCallback:   hostKeyCb,
+		HostKeyAlgorithms: o.hostKeyAlgos,
+		ClientVersion:     ver,
+		Timeout:           12 * time.Second,
 	}, nil
 }
 
@@ -178,31 +237,56 @@ func (o *Outbound) getOrDialClient(ctx context.Context) (*ssh.Client, error) {
 		_ = newClient.Close()
 		return winner, nil
 	}
+	stopCh := make(chan struct{})
 	o.client = newClient
+	o.clientStopCh = stopCh
 	o.mu.Unlock()
 
-	// Background keepalive & teardown monitor
-	go func(cl *ssh.Client) {
+	// Background keepalive & teardown monitor with bounded 8s request timeout and clean cancellation
+	go func(cl *ssh.Client, done <-chan struct{}) {
 		ticker := time.NewTicker(25 * time.Second)
 		defer ticker.Stop()
-		for range ticker.C {
-			_, _, err := cl.SendRequest("keepalive@openssh.com", true, nil)
-			if err != nil {
-				o.invalidateClient(cl)
+		for {
+			select {
+			case <-done:
 				return
+			case <-ticker.C:
+				errCh := make(chan error, 1)
+				go func() {
+					_, _, rErr := cl.SendRequest("keepalive@openssh.com", true, nil)
+					errCh <- rErr
+				}()
+				select {
+				case <-done:
+					return
+				case err := <-errCh:
+					if err != nil {
+						o.invalidateClient(cl)
+						return
+					}
+				case <-time.After(8 * time.Second):
+					o.invalidateClient(cl)
+					return
+				}
 			}
 		}
-	}(newClient)
+	}(newClient, stopCh)
 
 	return newClient, nil
 }
 
 func (o *Outbound) invalidateClient(target *ssh.Client) {
+	var stopCh chan struct{}
 	o.mu.Lock()
 	if o.client == target {
 		o.client = nil
+		stopCh = o.clientStopCh
+		o.clientStopCh = nil
 	}
 	o.mu.Unlock()
+	if stopCh != nil {
+		close(stopCh)
+	}
 	if target != nil {
 		_ = target.Close()
 	}
@@ -237,8 +321,13 @@ func (o *Outbound) Close() error {
 	o.mu.Lock()
 	o.closed = true
 	cl := o.client
+	stopCh := o.clientStopCh
 	o.client = nil
+	o.clientStopCh = nil
 	o.mu.Unlock()
+	if stopCh != nil {
+		close(stopCh)
+	}
 	if cl != nil {
 		return cl.Close()
 	}

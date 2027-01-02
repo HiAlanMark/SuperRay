@@ -31,6 +31,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/quic-go/quic-go"
+	"golang.org/x/crypto/chacha20poly1305"
 	"golang.org/x/crypto/ssh"
 	"lukechampine.com/blake3"
 	"superray/nativecore/internal/common"
@@ -1249,6 +1250,7 @@ func runTestOpenVPNUDPServer(t *testing.T, srvUDP *net.UDPConn, staticKey []byte
 
 	var srvSID [8]byte
 	_, _ = rand.Read(srvSID[:])
+	var srvMu sync.Mutex
 	var cliSID [8]byte
 	var cliAddr *net.UDPAddr
 	var nextSrvMID uint32
@@ -1258,22 +1260,36 @@ func runTestOpenVPNUDPServer(t *testing.T, srvUDP *net.UDPConn, staticKey []byte
 	tlsOutR, tlsOutW := io.Pipe()
 
 	sendCtrl := func(op byte, ackID *uint32, payload []byte) {
+		srvMu.Lock()
+		cSID := cliSID
+		var targetAddr *net.UDPAddr
+		if cliAddr != nil {
+			cp := *cliAddr
+			cp.IP = append(net.IP(nil), cliAddr.IP...)
+			targetAddr = &cp
+		}
+		var mid uint32
+		if op != 5 {
+			mid = nextSrvMID
+			nextSrvMID++
+		}
+		srvMu.Unlock()
+
 		var inner bytes.Buffer
 		if ackID != nil {
 			inner.WriteByte(1)
 			_ = binary.Write(&inner, binary.BigEndian, *ackID)
-			inner.Write(cliSID[:])
+			inner.Write(cSID[:])
 		} else {
 			inner.WriteByte(0)
 		}
 		if op != 5 {
-			_ = binary.Write(&inner, binary.BigEndian, nextSrvMID)
-			nextSrvMID++
+			_ = binary.Write(&inner, binary.BigEndian, mid)
 			inner.Write(payload)
 		}
 		pkt, err := srvWrap.WrapControlPacket(op<<3, srvSID, inner.Bytes(), uint32(time.Now().Unix()), false)
-		if err == nil && cliAddr != nil {
-			_, _ = srvUDP.WriteToUDP(pkt, cliAddr)
+		if err == nil && targetAddr != nil {
+			_, _ = srvUDP.WriteToUDP(pkt, targetAddr)
 		}
 	}
 
@@ -1337,11 +1353,17 @@ func runTestOpenVPNUDPServer(t *testing.T, srvUDP *net.UDPConn, staticKey []byte
 		_, _ = tlsSrv.Read(prBuf)
 
 		// Derive server data keys (swap client/server halves of 256-byte key2 block!)
-		key2 := openvpn.DeriveKeyMethod2DataKeys(preMaster[:], cR1[:], sR1[:], cR2[:], sR2[:], cliSID[:], srvSID[:])
+		srvMu.Lock()
+		cSIDSnap := cliSID
+		srvMu.Unlock()
+		key2 := openvpn.DeriveKeyMethod2DataKeys(preMaster[:], cR1[:], sR1[:], cR2[:], sR2[:], cSIDSnap[:], srvSID[:])
 		srvKey2 := make([]byte, 256)
 		copy(srvKey2[0:128], key2[128:256])
 		copy(srvKey2[128:256], key2[0:128])
-		srvDataCrypto, _ = openvpn.NewDataChannelCrypto("AES-256-GCM", "SHA256", srvKey2, true, 42, 0, false)
+		dcBuilt, _ := openvpn.NewDataChannelCrypto("AES-256-GCM", "SHA256", srvKey2, true, 42, 0, false)
+		srvMu.Lock()
+		srvDataCrypto = dcBuilt
+		srvMu.Unlock()
 
 		pushMsg := "\x00\x00\x00\x00PUSH_REPLY,route-gateway 10.8.0.1,topology subnet,ping 5,ifconfig 10.8.0.6 255.255.255.0,dhcp-option DNS 1.1.1.1,peer-id 42,cipher AES-256-GCM\x00"
 		_, _ = tlsSrv.Write([]byte(pushMsg))
@@ -1354,15 +1376,20 @@ func runTestOpenVPNUDPServer(t *testing.T, srvUDP *net.UDPConn, staticKey []byte
 		if err != nil {
 			return
 		}
-		cliAddr = addr
+		addrCopy := *addr
+		addrCopy.IP = append(net.IP(nil), addr.IP...)
+		srvMu.Lock()
+		cliAddr = &addrCopy
+		dcSnap := srvDataCrypto
+		srvMu.Unlock()
 		pkt := buf[:n]
 		op := pkt[0] >> 3
 		if op == 9 || op == 6 {
-			if srvDataCrypto != nil {
-				if ipPkt, err := srvDataCrypto.DecryptDataPacket(pkt); err == nil {
+			if dcSnap != nil {
+				if ipPkt, err := dcSnap.DecryptDataPacket(pkt); err == nil {
 					rxIPCh <- ipPkt
-					if echoWire, err := srvDataCrypto.EncryptDataPacket(ipPkt); err == nil {
-						_, _ = srvUDP.WriteToUDP(echoWire, cliAddr)
+					if echoWire, err := dcSnap.EncryptDataPacket(ipPkt); err == nil {
+						_, _ = srvUDP.WriteToUDP(echoWire, &addrCopy)
 					}
 				}
 			}
@@ -1373,7 +1400,9 @@ func runTestOpenVPNUDPServer(t *testing.T, srvUDP *net.UDPConn, staticKey []byte
 		if err != nil {
 			continue
 		}
+		srvMu.Lock()
 		cliSID = sid
+		srvMu.Unlock()
 		ctrlOp := opKey >> 3
 		r := bytes.NewReader(inner)
 		ac, _ := r.ReadByte()
@@ -1803,9 +1832,9 @@ func TestOfficialRFCEdgeCasesParity(t *testing.T) {
 					gotTarget = true
 					sendFrame(7, sid, nil)
 				}
-				if gotTarget && !gotUoTReq && streamBuf.Len() >= 1 {
-					b, _ := streamBuf.ReadByte()
-					if b != 0x00 {
+				if gotTarget && !gotUoTReq && streamBuf.Len() >= 8 {
+					isConn, reqDst, reqErr := common.ReadUoTV2Request(&streamBuf)
+					if reqErr != nil || isConn || reqDst.Port != 0 {
 						return
 					}
 					gotUoTReq = true
@@ -1874,5 +1903,1924 @@ func TestOfficialRFCEdgeCasesParity(t *testing.T) {
 	}
 	if prof.AuthDigest != "SHA1" || prof.Cipher != "AES-256-GCM" {
 		t.Fatalf("unexpected OpenVPN 2.x defaults: auth=%s cipher=%s", prof.AuthDigest, prof.Cipher)
+	}
+}
+
+func TestOfficialWireSpecFullGranularityMatrix(t *testing.T) {
+	_, targetPort := startLocalHTTP204Target(t)
+	echoURL := fmt.Sprintf("http://127.0.0.1:%d/echo", targetPort)
+	_, _, _, _, _, srvTLSCert := generateTestCertPair(t)
+
+	// -------------------------------------------------------------------------
+	// 1. ShadowTLS v1, v2, and v3 (80KB Large Handshake + Custom ALPN + DisableSNI + UoT v2 UDP)
+	// -------------------------------------------------------------------------
+	t.Run("ShadowTLS_v1_v2_v3_LargeHandshake_ALPN_DisableSNI_And_UoTv2", func(t *testing.T) {
+		ssPSK := make([]byte, 16)
+		_, _ = rand.Read(ssPSK)
+		ssPSKB64 := base64.StdEncoding.EncodeToString(ssPSK)
+
+		// Backend SS-2022 server supporting BOTH TCP and sing-uot v2 (`sp.v2.udp-over-tcp.arpa:0`)
+		ssLn, err := net.Listen("tcp", "127.0.0.1:0")
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer ssLn.Close()
+		go func() {
+			for {
+				c, err := ssLn.Accept()
+				if err != nil {
+					return
+				}
+				go serveSS2022WithUoTConn(c, ssPSK)
+			}
+		}()
+
+		// 1a. ShadowTLS v1 (TLS 1.2 handshake -> raw SS-2022 stream relay)
+		donorV1Ln, err := tls.Listen("tcp", "127.0.0.1:0", &tls.Config{
+			Certificates: []tls.Certificate{srvTLSCert},
+			MaxVersion:   tls.VersionTLS12,
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer donorV1Ln.Close()
+		go func() {
+			for {
+				dc, err := donorV1Ln.Accept()
+				if err != nil {
+					return
+				}
+				go func(conn net.Conn) {
+					defer conn.Close()
+					_ = conn.(*tls.Conn).Handshake()
+					_, _ = io.Copy(io.Discard, conn)
+				}(dc)
+			}
+		}()
+
+		stlsV1Ln, err := net.Listen("tcp", "127.0.0.1:0")
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer stlsV1Ln.Close()
+		go func() {
+			for {
+				cli, err := stlsV1Ln.Accept()
+				if err != nil {
+					return
+				}
+				go serveShadowTLSv1Conn(cli, donorV1Ln.Addr().String(), ssLn.Addr().String())
+			}
+		}()
+
+		inLnV1, err := net.Listen("tcp", "127.0.0.1:0")
+		if err != nil {
+			t.Fatal(err)
+		}
+		proxyV1Port := inLnV1.Addr().(*net.TCPAddr).Port
+		_ = inLnV1.Close()
+
+		cfgV1 := fmt.Sprintf(`{
+			"inbounds":[{"type":"mixed","listen":"127.0.0.1","listen_port":%d}],
+			"outbounds":[
+				{"type":"shadowsocks","tag":"ss-main","detour":"stls-v1","method":"2022-blake3-aes-128-gcm","password":"%s"},
+				{"type":"shadowtls","tag":"stls-v1","server":"127.0.0.1","server_port":%d,"version":1,"tls":{"enabled":true,"server_name":"example.org","insecure":true}}
+			]
+		}`, proxyV1Port, ssPSKB64, stlsV1Ln.Addr().(*net.TCPAddr).Port)
+		instV1, err := StartEngineInstance(cfgV1)
+		if err != nil {
+			t.Fatalf("ShadowTLS v1 StartEngineInstance failed: %v", err)
+		}
+		if body := fetchViaHTTPProxy(t, proxyV1Port, echoURL); body != "SUPERRAY-CLEANROOM-OK" {
+			instV1.Close()
+			t.Fatalf("ShadowTLS v1 HTTP mismatch: %q", body)
+		}
+		instV1.Close()
+
+		// 1b. ShadowTLS v2 (8-byte HMAC-SHA1 strictly over server-sent handshake bytes + TLS appdata relay)
+		stlsPass := "stls-official-secret"
+		donorV2Ln, err := tls.Listen("tcp", "127.0.0.1:0", &tls.Config{
+			Certificates: []tls.Certificate{srvTLSCert},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer donorV2Ln.Close()
+		go func() {
+			for {
+				dc, err := donorV2Ln.Accept()
+				if err != nil {
+					return
+				}
+				go func(conn net.Conn) {
+					defer conn.Close()
+					_ = conn.(*tls.Conn).Handshake()
+					_, _ = io.Copy(io.Discard, conn)
+				}(dc)
+			}
+		}()
+
+		stlsV2Ln, err := net.Listen("tcp", "127.0.0.1:0")
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer stlsV2Ln.Close()
+		go func() {
+			for {
+				cli, err := stlsV2Ln.Accept()
+				if err != nil {
+					return
+				}
+				go serveShadowTLSv2Conn(cli, []byte(stlsPass), donorV2Ln.Addr().String(), ssLn.Addr().String())
+			}
+		}()
+
+		inLnV2, err := net.Listen("tcp", "127.0.0.1:0")
+		if err != nil {
+			t.Fatal(err)
+		}
+		proxyV2Port := inLnV2.Addr().(*net.TCPAddr).Port
+		_ = inLnV2.Close()
+
+		cfgV2 := fmt.Sprintf(`{
+			"inbounds":[{"type":"mixed","listen":"127.0.0.1","listen_port":%d}],
+			"outbounds":[
+				{"type":"shadowsocks","tag":"ss-main","detour":"stls-v2","method":"2022-blake3-aes-128-gcm","password":"%s"},
+				{"type":"shadowtls","tag":"stls-v2","server":"127.0.0.1","server_port":%d,"version":2,"password":"%s","tls":{"enabled":true,"server_name":"example.org","insecure":true}}
+			]
+		}`, proxyV2Port, ssPSKB64, stlsV2Ln.Addr().(*net.TCPAddr).Port, stlsPass)
+		instV2, err := StartEngineInstance(cfgV2)
+		if err != nil {
+			t.Fatalf("ShadowTLS v2 StartEngineInstance failed: %v", err)
+		}
+		if body := fetchViaHTTPProxy(t, proxyV2Port, echoURL); body != "SUPERRAY-CLEANROOM-OK" {
+			instV2.Close()
+			t.Fatalf("ShadowTLS v2 HTTP mismatch: %q", body)
+		}
+		instV2.Close()
+
+		// 1c. ShadowTLS v3 with >80 KB certificate chain (proves O(1) BinaryMarshaler SHA-1 state clone without 64KB buffer cap!),
+		// custom ALPN ["h2"], disable_sni: true, AND sing-uot v2 UDP over ShadowTLS v3!
+		bigCertChain := srvTLSCert
+		for len(bigCertChain.Certificate)*len(bigCertChain.Certificate[0]) < 82000 {
+			bigCertChain.Certificate = append(bigCertChain.Certificate, srvTLSCert.Certificate[0])
+		}
+		var observedALPN []string
+		var observedSNI string
+		var hsMu sync.Mutex
+		donorV3BigLn, err := tls.Listen("tcp", "127.0.0.1:0", &tls.Config{
+			Certificates: []tls.Certificate{bigCertChain},
+			NextProtos:   []string{"h2", "http/1.1"},
+			GetConfigForClient: func(chi *tls.ClientHelloInfo) (*tls.Config, error) {
+				hsMu.Lock()
+				observedALPN = append([]string(nil), chi.SupportedProtos...)
+				observedSNI = chi.ServerName
+				hsMu.Unlock()
+				return nil, nil
+			},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer donorV3BigLn.Close()
+		go func() {
+			for {
+				dc, err := donorV3BigLn.Accept()
+				if err != nil {
+					return
+				}
+				go func(conn net.Conn) {
+					defer conn.Close()
+					_ = conn.(*tls.Conn).Handshake()
+					_, _ = io.Copy(io.Discard, conn)
+				}(dc)
+			}
+		}()
+
+		stlsV3BigLn, err := net.Listen("tcp", "127.0.0.1:0")
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer stlsV3BigLn.Close()
+		go func() {
+			for {
+				cli, err := stlsV3BigLn.Accept()
+				if err != nil {
+					return
+				}
+				go serveShadowTLSv3Conn(cli, []byte(stlsPass), donorV3BigLn.Addr().String(), ssLn.Addr().String())
+			}
+		}()
+
+		_, outsV3, primaryV3, err := ParseAndBuildConfig(fmt.Sprintf(`{
+			"outbounds":[
+				{"type":"shadowsocks","tag":"ss-main","detour":"stls-v3","method":"2022-blake3-aes-128-gcm","password":"%s","udp_over_tcp":true},
+				{"type":"shadowtls","tag":"stls-v3","server":"127.0.0.1","server_port":%d,"version":3,"password":"%s",
+				 "tls":{"enabled":true,"server_name":"example.org","insecure":true,"disable_sni":true,"alpn":["h2"],"utls":{"enabled":true,"fingerprint":"chrome"}}}
+			]
+		}`, ssPSKB64, stlsV3BigLn.Addr().(*net.TCPAddr).Port, stlsPass))
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer func() {
+			for _, o := range outsV3 {
+				_ = o.Close()
+			}
+		}()
+
+		udpOverSTLS, err := primaryV3.DialUDP(t.Context())
+		if err != nil {
+			t.Fatalf("DialUDP over ShadowTLS v3 (80KB handshake) failed: %v", err)
+		}
+		defer udpOverSTLS.Close()
+
+		hsMu.Lock()
+		gotSNI := observedSNI
+		gotALPN := observedALPN
+		hsMu.Unlock()
+		if gotSNI != "" {
+			t.Fatalf("ShadowTLS v3 disable_sni failed: server received SNI %q", gotSNI)
+		}
+		if len(gotALPN) != 1 || gotALPN[0] != "h2" {
+			t.Fatalf("ShadowTLS v3 uTLS ALPN override failed: got %v", gotALPN)
+		}
+
+		if err := udpOverSTLS.WriteTo([]byte("STLS-V3-UOT-PING"), common.TargetAddr{Host: "8.8.8.8", IP: net.ParseIP("8.8.8.8"), Port: 53}); err != nil {
+			t.Fatal(err)
+		}
+		uPay, uSrc, err := udpOverSTLS.ReadFrom()
+		if err != nil || string(uPay) != "SS2022-UOT:STLS-V3-UOT-PING" || uSrc.Port != 53 {
+			t.Fatalf("UoT v2 over ShadowTLS v3 mismatch: pay=%q port=%d err=%v", string(uPay), uSrc.Port, err)
+		}
+	})
+
+	// -------------------------------------------------------------------------
+	// 2. Shadowsocks SIP022 / SIP023 Multi-User EIH (TCP + Native UDP) & All AEAD Ciphers UDP
+	// -------------------------------------------------------------------------
+	t.Run("Shadowsocks_SIP022_SIP023_MultiUser_EIH_TCP_And_NativeUDP_And_AllCiphers", func(t *testing.T) {
+		iPSK := make([]byte, 16)
+		uPSK := make([]byte, 16)
+		_, _ = rand.Read(iPSK)
+		_, _ = rand.Read(uPSK)
+		eihPassword := base64.StdEncoding.EncodeToString(iPSK) + ":" + base64.StdEncoding.EncodeToString(uPSK)
+		uPSKHash := blake3.Sum512(uPSK)
+
+		// 2a. SIP023 Multi-User EIH TCP Server
+		eihTCPLn, err := net.Listen("tcp", "127.0.0.1:0")
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer eihTCPLn.Close()
+		go func() {
+			for {
+				c, err := eihTCPLn.Accept()
+				if err != nil {
+					return
+				}
+				go func(conn net.Conn) {
+					defer conn.Close()
+					var cSalt [16]byte
+					if _, err := io.ReadFull(conn, cSalt[:]); err != nil {
+						return
+					}
+					var eihHdr [16]byte
+					if _, err := io.ReadFull(conn, eihHdr[:]); err != nil {
+						return
+					}
+					// Verify SIP023 TCP EIH header decrypts to blake3.Sum512(uPSK)[:16]
+					idSubKey := make([]byte, 16)
+					blake3.DeriveKey(idSubKey, "shadowsocks 2022 identity subkey", append(append([]byte(nil), iPSK...), cSalt[:]...))
+					idBlk, _ := aes.NewCipher(idSubKey)
+					var gotHash [16]byte
+					idBlk.Decrypt(gotHash[:], eihHdr[:])
+					if !bytes.Equal(gotHash[:], uPSKHash[:16]) {
+						return
+					}
+					// Remainder uses uPSK with pre-read cSalt!
+					serveSS2022ConnWithPreReadSalt(conn, uPSK, cSalt)
+				}(c)
+			}
+		}()
+
+		// 2b. SIP023 Multi-User EIH Native UDP Server
+		eihUDPSrv, err := net.ListenUDP("udp", &net.UDPAddr{IP: net.ParseIP("127.0.0.1"), Port: 0})
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer eihUDPSrv.Close()
+		go func() {
+			buf := make([]byte, 4096)
+			for {
+				n, cliAddr, err := eihUDPSrv.ReadFromUDP(buf)
+				if err != nil {
+					return
+				}
+				if n < 16+16+16 {
+					continue
+				}
+				encSep := buf[:16]
+				eihBlk := buf[16:32]
+				body := buf[32:n]
+
+				// Decrypt separate header using iPSK
+				iBlk, _ := aes.NewCipher(iPSK)
+				var sepHdr [16]byte
+				iBlk.Decrypt(sepHdr[:], encSep)
+
+				// Decrypt EIH using iPSK then XOR encSep -> must equal uPSKHash[:16]!
+				var decEIH [16]byte
+				iBlk.Decrypt(decEIH[:], eihBlk)
+				for i := 0; i < 16; i++ {
+					decEIH[i] ^= encSep[i]
+				}
+				if !bytes.Equal(decEIH[:], uPSKHash[:16]) {
+					continue
+				}
+
+				cliSessID := binary.BigEndian.Uint64(sepHdr[0:8])
+				uSub := make([]byte, 16)
+				blake3.DeriveKey(uSub, "shadowsocks 2022 session subkey", append(append([]byte(nil), uPSK...), sepHdr[0:8]...))
+				uBlk, _ := aes.NewCipher(uSub)
+				uAEAD, _ := cipher.NewGCM(uBlk)
+				plain, err := uAEAD.Open(nil, sepHdr[4:16], body, nil)
+				if err != nil || len(plain) < 12 || plain[0] != 0x00 {
+					continue
+				}
+				pr := bytes.NewReader(plain[9:])
+				var padLen uint16
+				_ = binary.Read(pr, binary.BigEndian, &padLen)
+				if padLen > 0 {
+					_, _ = io.ReadFull(pr, make([]byte, int(padLen)))
+				}
+				dst, _, err := common.ReadSOCKS5Addr(pr)
+				if err != nil {
+					continue
+				}
+				reqPay, _ := io.ReadAll(pr)
+
+				// Build SIP022 server UDP response (type=1, serverSessionID, pktID=1, timestamp, clientSessionID, pad=0, addr, payload)
+				var srvSep [16]byte
+				_, _ = rand.Read(srvSep[0:8])
+				binary.BigEndian.PutUint64(srvSep[8:16], 1)
+
+				var respBody bytes.Buffer
+				respBody.WriteByte(0x01)
+				_ = binary.Write(&respBody, binary.BigEndian, uint64(time.Now().Unix()))
+				_ = binary.Write(&respBody, binary.BigEndian, cliSessID)
+				_ = binary.Write(&respBody, binary.BigEndian, uint16(0))
+				ab, _ := dst.EncodeSOCKS5Addr()
+				respBody.Write(ab)
+				respBody.WriteString("EIH-UDP:")
+				respBody.Write(reqPay)
+
+				sSub := make([]byte, 16)
+				blake3.DeriveKey(sSub, "shadowsocks 2022 session subkey", append(append([]byte(nil), uPSK...), srvSep[0:8]...))
+				sBlk, _ := aes.NewCipher(sSub)
+				sAEAD, _ := cipher.NewGCM(sBlk)
+				ct := sAEAD.Seal(nil, srvSep[4:16], respBody.Bytes(), nil)
+
+				uUserBlk, _ := aes.NewCipher(uPSK)
+				var encSrvSep [16]byte
+				uUserBlk.Encrypt(encSrvSep[:], srvSep[:])
+
+				out := append(encSrvSep[:], ct...)
+				_, _ = eihUDPSrv.WriteToUDP(out, cliAddr)
+			}
+		}()
+
+		_, outsEIH, primaryEIHTCP, err := ParseAndBuildConfig(fmt.Sprintf(`{
+			"outbounds":[{"type":"shadowsocks","tag":"eih-tcp","server":"127.0.0.1","server_port":%d,"method":"2022-blake3-aes-128-gcm","password":"%s"}]
+		}`, eihTCPLn.Addr().(*net.TCPAddr).Port, eihPassword))
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer func() {
+			for _, o := range outsEIH {
+				_ = o.Close()
+			}
+		}()
+
+		eihStream, err := primaryEIHTCP.DialTCP(t.Context(), common.TargetAddr{Host: "127.0.0.1", IP: net.ParseIP("127.0.0.1"), Port: uint16(targetPort)})
+		if err != nil {
+			t.Fatalf("SIP023 EIH DialTCP failed: %v", err)
+		}
+		_, _ = fmt.Fprintf(eihStream, "GET /echo HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n\r\n")
+		httpRaw, err := io.ReadAll(eihStream)
+		_ = eihStream.Close()
+		if err != nil || !strings.Contains(string(httpRaw), "SUPERRAY-CLEANROOM-OK") {
+			t.Fatalf("SIP023 EIH TCP HTTP response mismatch: %q err=%v", string(httpRaw), err)
+		}
+
+		_, outsEIHUDP, primaryEIHUDP, err := ParseAndBuildConfig(fmt.Sprintf(`{
+			"outbounds":[{"type":"shadowsocks","tag":"eih-udp","server":"127.0.0.1","server_port":%d,"method":"2022-blake3-aes-128-gcm","password":"%s"}]
+		}`, eihUDPSrv.LocalAddr().(*net.UDPAddr).Port, eihPassword))
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer func() {
+			for _, o := range outsEIHUDP {
+				_ = o.Close()
+			}
+		}()
+		eihUDPSess, err := primaryEIHUDP.DialUDP(t.Context())
+		if err != nil {
+			t.Fatalf("SIP023 EIH DialUDP failed: %v", err)
+		}
+		defer eihUDPSess.Close()
+		if err := eihUDPSess.WriteTo([]byte("HELLO-EIH"), common.TargetAddr{Host: "1.1.1.1", IP: net.ParseIP("1.1.1.1"), Port: 53}); err != nil {
+			t.Fatal(err)
+		}
+		gotEIHUDP, gotEIHSrc, err := eihUDPSess.ReadFrom()
+		if err != nil || string(gotEIHUDP) != "EIH-UDP:HELLO-EIH" || gotEIHSrc.Port != 53 {
+			t.Fatalf("SIP023 EIH Native UDP mismatch: %q port=%d err=%v", string(gotEIHUDP), gotEIHSrc.Port, err)
+		}
+
+		// 2c. 2022-blake3-chacha20-poly1305 Native UDP (24B XChaCha20-Poly1305 nonce + 0x00/0x01 header)
+		ccKey := make([]byte, 32)
+		_, _ = rand.Read(ccKey)
+		ccUDPSrv, err := net.ListenUDP("udp", &net.UDPAddr{IP: net.ParseIP("127.0.0.1"), Port: 0})
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer ccUDPSrv.Close()
+		go func() {
+			aead, _ := chacha20poly1305.NewX(ccKey)
+			buf := make([]byte, 4096)
+			for {
+				n, cliAddr, err := ccUDPSrv.ReadFromUDP(buf)
+				if err != nil {
+					return
+				}
+				if n < 24+16 {
+					continue
+				}
+				pt, err := aead.Open(nil, buf[:24], buf[24:n], nil)
+				if err != nil || len(pt) < 28 {
+					continue
+				}
+				cliSID := binary.BigEndian.Uint64(pt[0:8])
+				if pt[16] != 0x00 {
+					continue
+				}
+				pr := bytes.NewReader(pt[25:])
+				var padLen uint16
+				_ = binary.Read(pr, binary.BigEndian, &padLen)
+				if padLen > 0 {
+					_, _ = io.ReadFull(pr, make([]byte, int(padLen)))
+				}
+				dst, _, err := common.ReadSOCKS5Addr(pr)
+				if err != nil {
+					continue
+				}
+				pay, _ := io.ReadAll(pr)
+
+				var resp bytes.Buffer
+				var srvSID [8]byte
+				_, _ = rand.Read(srvSID[:])
+				resp.Write(srvSID[:])
+				_ = binary.Write(&resp, binary.BigEndian, uint64(1))
+				resp.WriteByte(0x01)
+				_ = binary.Write(&resp, binary.BigEndian, uint64(time.Now().Unix()))
+				_ = binary.Write(&resp, binary.BigEndian, cliSID)
+				_ = binary.Write(&resp, binary.BigEndian, uint16(0))
+				ab, _ := dst.EncodeSOCKS5Addr()
+				resp.Write(ab)
+				resp.WriteString("CC2022:")
+				resp.Write(pay)
+
+				var nonce [24]byte
+				_, _ = rand.Read(nonce[:])
+				out := append(nonce[:], aead.Seal(nil, nonce[:], resp.Bytes(), nil)...)
+				_, _ = ccUDPSrv.WriteToUDP(out, cliAddr)
+			}
+		}()
+
+		_, outsCC, primaryCC, err := ParseAndBuildConfig(fmt.Sprintf(`{
+			"outbounds":[{"type":"shadowsocks","tag":"cc-udp","server":"127.0.0.1","server_port":%d,"method":"2022-blake3-chacha20-poly1305","password":"%s"}]
+		}`, ccUDPSrv.LocalAddr().(*net.UDPAddr).Port, base64.StdEncoding.EncodeToString(ccKey)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer func() {
+			for _, o := range outsCC {
+				_ = o.Close()
+			}
+		}()
+		ccSess, err := primaryCC.DialUDP(t.Context())
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer ccSess.Close()
+		if err := ccSess.WriteTo([]byte("PING24"), common.TargetAddr{Host: "9.9.9.9", IP: net.ParseIP("9.9.9.9"), Port: 53}); err != nil {
+			t.Fatal(err)
+		}
+		ccRx, _, err := ccSess.ReadFrom()
+		if err != nil || string(ccRx) != "CC2022:PING24" {
+			t.Fatalf("2022-blake3-chacha20-poly1305 Native UDP mismatch: %q err=%v", string(ccRx), err)
+		}
+	})
+
+	// -------------------------------------------------------------------------
+	// 2b. AnyTLS v2: Pre-warmed min_idle_session, custom padding_scheme, cmdUpdatePaddingScheme,
+	//     idle_session_timeout pruning, and UoT v2 IPv6 (0x01) + Domain (0x02) UDP!
+	// -------------------------------------------------------------------------
+	t.Run("AnyTLSv2_PrewarmedPool_CustomPadding_DynamicUpdate_IdleTimeout_UoTv2_IPv6_Domain", func(t *testing.T) {
+		anyPass := "anytls-pool-pass"
+		expectHash := sha256.Sum256([]byte(anyPass))
+		var acceptedSessions int
+		var sawSettingsOnWarm int
+		var anyMu sync.Mutex
+
+		anyLn, err := tls.Listen("tcp", "127.0.0.1:0", &tls.Config{Certificates: []tls.Certificate{srvTLSCert}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer anyLn.Close()
+
+		go func() {
+			for {
+				conn, err := anyLn.Accept()
+				if err != nil {
+					return
+				}
+				go func(c net.Conn) {
+					defer c.Close()
+					var authHdr [34]byte
+					if _, err := io.ReadFull(c, authHdr[:]); err != nil || !bytes.Equal(authHdr[:32], expectHash[:]) {
+						return
+					}
+					pad0 := int(binary.BigEndian.Uint16(authHdr[32:34]))
+					if pad0 > 0 {
+						_, _ = io.ReadFull(c, make([]byte, pad0))
+					}
+					anyMu.Lock()
+					acceptedSessions++
+					anyMu.Unlock()
+
+					sendFrame := func(cmd byte, sid uint32, data []byte) {
+						f := make([]byte, 7+len(data))
+						f[0] = cmd
+						binary.BigEndian.PutUint32(f[1:5], sid)
+						binary.BigEndian.PutUint16(f[5:7], uint16(len(data)))
+						copy(f[7:], data)
+						_, _ = c.Write(f)
+					}
+
+					var streamBuf bytes.Buffer
+					gotTarget := false
+					gotUoT := false
+					var hdr [7]byte
+					for {
+						if _, err := io.ReadFull(c, hdr[:]); err != nil {
+							return
+						}
+						cmd := hdr[0]
+						sid := binary.BigEndian.Uint32(hdr[1:5])
+						l := int(binary.BigEndian.Uint16(hdr[5:7]))
+						var data []byte
+						if l > 0 {
+							data = make([]byte, l)
+							if _, err := io.ReadFull(c, data); err != nil {
+								return
+							}
+						}
+						switch cmd {
+						case 4: // cmdSettings flushed immediately on pre-warmed session!
+							anyMu.Lock()
+							sawSettingsOnWarm++
+							anyMu.Unlock()
+							sendFrame(10, 0, []byte("v=2"))
+							// Also push dynamic cmdUpdatePaddingScheme (cmd=8)!
+							sendFrame(8, 0, []byte("stop=4\n0=12-12\n1=20-30\n"))
+						case 2: // cmdPSH
+							streamBuf.Write(data)
+							if !gotTarget {
+								dst, _, err := common.ReadSOCKS5Addr(&streamBuf)
+								if err != nil || dst.Host != common.UoTV2MagicHost {
+									return
+								}
+								gotTarget = true
+								sendFrame(7, sid, nil)
+							}
+							if gotTarget && !gotUoT && streamBuf.Len() >= 8 {
+								isConn, _, err := common.ReadUoTV2Request(&streamBuf)
+								if err != nil || isConn {
+									return
+								}
+								gotUoT = true
+							}
+							for gotUoT && streamBuf.Len() > 0 {
+								snap := streamBuf.Bytes()
+								r := bytes.NewReader(snap)
+								pay, addr, err := common.ReadUoTV2Packet(r)
+								if err != nil {
+									break
+								}
+								consumed := len(snap) - r.Len()
+								streamBuf.Next(consumed)
+								var reply bytes.Buffer
+								_ = common.WriteUoTV2Packet(&reply, append([]byte("ANY-UOT:"), pay...), addr)
+								sendFrame(2, sid, reply.Bytes())
+							}
+						}
+					}
+				}(conn)
+			}
+		}()
+
+		_, outsAny, primaryAny, err := ParseAndBuildConfig(fmt.Sprintf(`{
+			"outbounds":[{
+				"type":"anytls","tag":"any-pool","server":"127.0.0.1","server_port":%d,
+				"password":"%s",
+				"min_idle_session":2,
+				"idle_session_check_interval":"60ms",
+				"idle_session_timeout":"160ms",
+				"padding_scheme":["stop=4","0=16-16","1=32-48"],
+				"tls":{"enabled":true,"server_name":"example.org","insecure":true}
+			}]
+		}`, anyLn.Addr().(*net.TCPAddr).Port, anyPass))
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer func() {
+			for _, o := range outsAny {
+				_ = o.Close()
+			}
+		}()
+
+		// Wait 120ms for min_idle_session=2 pre-warming to dial & flush cmdSettings immediately without stream open!
+		time.Sleep(120 * time.Millisecond)
+		anyMu.Lock()
+		warmAccepted := acceptedSessions
+		warmSettings := sawSettingsOnWarm
+		anyMu.Unlock()
+		if warmAccepted < 2 || warmSettings < 2 {
+			t.Fatalf("AnyTLS min_idle_session=2 pre-warm / immediate cmdSettings flush failed: accepted=%d settings=%d", warmAccepted, warmSettings)
+		}
+
+		// Test UoT v2 with IPv6 (0x01) AND Domain (0x02) destinations!
+		anyUDP, err := primaryAny.DialUDP(t.Context())
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := anyUDP.WriteTo([]byte("V6PKT"), common.TargetAddr{Host: "2606:4700:4700::1111", IP: net.ParseIP("2606:4700:4700::1111"), Port: 53}); err != nil {
+			t.Fatal(err)
+		}
+		rxV6, srcV6, err := anyUDP.ReadFrom()
+		if err != nil || string(rxV6) != "ANY-UOT:V6PKT" || srcV6.Port != 53 {
+			t.Fatalf("AnyTLS UoT v2 IPv6 mismatch: %q src=%+v err=%v", string(rxV6), srcV6, err)
+		}
+		if err := anyUDP.WriteTo([]byte("DOMPKT"), common.TargetAddr{Host: "dns.google", Port: 853}); err != nil {
+			t.Fatal(err)
+		}
+		rxDom, srcDom, err := anyUDP.ReadFrom()
+		if err != nil || string(rxDom) != "ANY-UOT:DOMPKT" || srcDom.Host != "dns.google" || srcDom.Port != 853 {
+			t.Fatalf("AnyTLS UoT v2 Domain mismatch: %q src=%+v err=%v", string(rxDom), srcDom, err)
+		}
+		_ = anyUDP.Close()
+	})
+
+	// -------------------------------------------------------------------------
+	// 3. TUIC v5: 0-RTT SessionCache Reuse, QUIC UniStream UDP ("quic"), udp_over_stream, Congestion, Heartbeat
+	// -------------------------------------------------------------------------
+	t.Run("TUICv5_0RTT_SessionCache_QUIC_UniStreamUDP_UDPOverStream_Congestion_Heartbeat", func(t *testing.T) {
+		tuicUUID := uuid.New()
+		tuicPass := "tuic-official-pass"
+		var resumeCount int
+		var tuicMu sync.Mutex
+
+		qTLS := &tls.Config{
+			Certificates: []tls.Certificate{srvTLSCert},
+			NextProtos:   []string{"h3"},
+		}
+		udpConn, err := net.ListenUDP("udp", &net.UDPAddr{IP: net.ParseIP("127.0.0.1"), Port: 0})
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer udpConn.Close()
+		qTr := &quic.Transport{Conn: udpConn}
+		defer qTr.Close()
+		qLn, err := qTr.ListenEarly(qTLS, &quic.Config{EnableDatagrams: true, Allow0RTT: true})
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer qLn.Close()
+
+		var gotUniUDP, gotDissociate, gotHeartbeat bool
+		go func() {
+			for {
+				qc, err := qLn.Accept(t.Context())
+				if err != nil {
+					return
+				}
+				go func(conn *quic.Conn) {
+					<-conn.HandshakeComplete()
+					if conn.ConnectionState().TLS.DidResume {
+						tuicMu.Lock()
+						resumeCount++
+						tuicMu.Unlock()
+					}
+					// Accept unidirectional streams (Authenticate=0x00, Packet in "quic" mode=0x02, Dissociate=0x03, Heartbeat=0x04)
+					go func() {
+						for {
+							us, err := conn.AcceptUniStream(t.Context())
+							if err != nil {
+								return
+							}
+							go func(r *quic.ReceiveStream) {
+								var verCmd [2]byte
+								if _, err := io.ReadFull(r, verCmd[:]); err != nil || verCmd[0] != 0x05 {
+									return
+								}
+								switch verCmd[1] {
+								case 0x00: // Authenticate
+									var uBytes [16]byte
+									var tok [32]byte
+									_, _ = io.ReadFull(r, uBytes[:])
+									_, _ = io.ReadFull(r, tok[:])
+								case 0x02: // QUIC unidirectional stream UDP packet ([assoc_id(2B) | pkt_id(2B) | frag_total(1B) | frag_id(1B) | size(2B)])
+									var hdr [8]byte
+									if _, err := io.ReadFull(r, hdr[:]); err != nil {
+										return
+									}
+									assocID := binary.BigEndian.Uint16(hdr[0:2])
+									pSize := int(binary.BigEndian.Uint16(hdr[6:8]))
+									dst, err := readTUICAddrForTest(r)
+									if err != nil {
+										return
+									}
+									pay := make([]byte, pSize)
+									_, _ = io.ReadFull(r, pay)
+									tuicMu.Lock()
+									gotUniUDP = true
+									tuicMu.Unlock()
+
+									// Reply via server->client unidirectional stream
+									ws, err := conn.OpenUniStream()
+									if err == nil {
+										replyPay := append([]byte("QUIC-UNI:"), pay...)
+										var out bytes.Buffer
+										out.Write([]byte{0x05, 0x02})
+										_ = binary.Write(&out, binary.BigEndian, assocID)
+										_ = binary.Write(&out, binary.BigEndian, uint16(1))
+										out.Write([]byte{1, 0})
+										_ = binary.Write(&out, binary.BigEndian, uint16(len(replyPay)))
+										writeTUICAddrForTest(&out, dst)
+										out.Write(replyPay)
+										_, _ = ws.Write(out.Bytes())
+										_ = ws.Close()
+									}
+								case 0x03: // Dissociate
+									tuicMu.Lock()
+									firstDiss := !gotDissociate
+									gotDissociate = true
+									tuicMu.Unlock()
+									if firstDiss {
+										// Simulate network roam / server connection drop after first session dissociates
+										// so the client Outbound reconnects using its persistent tls.ClientSessionCache!
+										go func(c *quic.Conn) {
+											time.Sleep(15 * time.Millisecond)
+											_ = c.CloseWithError(0, "simulated network roam")
+										}(conn)
+									}
+								case 0x04: // Heartbeat
+									tuicMu.Lock()
+									gotHeartbeat = true
+									tuicMu.Unlock()
+								}
+							}(us)
+						}
+					}()
+					// Accept bidirectional streams (UoS UDP when dst == sp.v2.udp-over-tcp.arpa)
+					for {
+						bs, err := conn.AcceptStream(t.Context())
+						if err != nil {
+							return
+						}
+						go func(s *quic.Stream) {
+							defer s.Close()
+							var vc [2]byte
+							if _, err := io.ReadFull(s, vc[:]); err != nil || vc[0] != 0x05 || vc[1] != 0x01 {
+								return
+							}
+							dst, err := readTUICAddrForTest(s)
+							if err != nil {
+								return
+							}
+							if dst.Host == common.UoTV2MagicHost {
+								_, _, err := common.ReadUoTV2Request(s)
+								if err != nil {
+									return
+								}
+								pay, addr, err := common.ReadUoTV2Packet(s)
+								if err != nil {
+									return
+								}
+								_ = common.WriteUoTV2Packet(s, append([]byte("TUIC-UOS:"), pay...), addr)
+							}
+						}(bs)
+					}
+				}(qc)
+			}
+		}()
+
+		// Build TUIC outbound with zero_rtt_handshake, udp_relay_mode="quic", congestion_control="bbr", disable_sni=true, heartbeat="80ms"
+		_, outsTUIC, primaryTUIC, err := ParseAndBuildConfig(fmt.Sprintf(`{
+			"outbounds":[{
+				"type":"tuic","tag":"tuic-quic","server":"127.0.0.1","server_port":%d,
+				"uuid":"%s","password":"%s",
+				"udp_relay_mode":"quic","zero_rtt_handshake":true,"congestion_control":"bbr","heartbeat":"80ms",
+				"tls":{"enabled":true,"server_name":"example.org","disable_sni":true,"insecure":true,"alpn":["h3"]}
+			}]
+		}`, udpConn.LocalAddr().(*net.UDPAddr).Port, tuicUUID.String(), tuicPass))
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		u1, err := primaryTUIC.DialUDP(t.Context())
+		if err != nil {
+			t.Fatalf("TUIC quic-mode DialUDP failed: %v", err)
+		}
+		if err := u1.WriteTo([]byte("HELLO-UNI"), common.TargetAddr{Host: "1.1.1.1", IP: net.ParseIP("1.1.1.1"), Port: 53}); err != nil {
+			t.Fatal(err)
+		}
+		rxUni, _, err := u1.ReadFrom()
+		if err != nil || string(rxUni) != "QUIC-UNI:HELLO-UNI" {
+			t.Fatalf("TUIC quic-mode UDP mismatch: %q err=%v", string(rxUni), err)
+		}
+		time.Sleep(130 * time.Millisecond) // allow at least 1 heartbeat + TLS session ticket delivery
+		_ = u1.Close()                     // triggers cmdDissociate -> server closes first QUIC conn
+		time.Sleep(60 * time.Millisecond)
+
+		// Dial again on the SAME Outbound after server closed first QUIC conn: proves BOTH transparent reconnect AND persistent tls.ClientSessionCache resumption!
+		u2, err := primaryTUIC.DialUDP(t.Context())
+		if err != nil {
+			t.Fatalf("TUIC second DialUDP (0-RTT session resumption) failed: %v", err)
+		}
+		if err := u2.WriteTo([]byte("AFTER-ROAM"), common.TargetAddr{Host: "1.1.1.1", IP: net.ParseIP("1.1.1.1"), Port: 53}); err != nil {
+			t.Fatal(err)
+		}
+		rx2, _, err := u2.ReadFrom()
+		if err != nil || string(rx2) != "QUIC-UNI:AFTER-ROAM" {
+			t.Fatalf("TUIC post-reconnect UDP mismatch: %q err=%v", string(rx2), err)
+		}
+		_ = u2.Close()
+		for _, o := range outsTUIC {
+			_ = o.Close()
+		}
+
+		tuicMu.Lock()
+		uniOK, dissOK, hbOK, resumed := gotUniUDP, gotDissociate, gotHeartbeat, resumeCount
+		tuicMu.Unlock()
+		if !uniOK || !dissOK || !hbOK {
+			t.Fatalf("TUIC v5 feature flags incomplete: uniUDP=%v dissociate=%v heartbeat=%v", uniOK, dissOK, hbOK)
+		}
+		if resumed < 1 {
+			t.Fatalf("TUIC v5 persistent TLS ClientSessionCache did not resume on reconnect (resumeCount=%d)", resumed)
+		}
+
+		// Also verify `udp_over_stream: true` + `congestion_control: "cubic"`
+		_, outsUoS, primaryUoS, err := ParseAndBuildConfig(fmt.Sprintf(`{
+			"outbounds":[{
+				"type":"tuic","tag":"tuic-uos","server":"127.0.0.1","server_port":%d,
+				"uuid":"%s","password":"%s",
+				"udp_over_stream":true,"congestion_control":"cubic",
+				"tls":{"enabled":true,"server_name":"example.org","insecure":true,"alpn":["h3"]}
+			}]
+		}`, udpConn.LocalAddr().(*net.UDPAddr).Port, tuicUUID.String(), tuicPass))
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer func() {
+			for _, o := range outsUoS {
+				_ = o.Close()
+			}
+		}()
+		uosSess, err := primaryUoS.DialUDP(t.Context())
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer uosSess.Close()
+		if err := uosSess.WriteTo([]byte("PING-UOS"), common.TargetAddr{Host: "8.8.4.4", IP: net.ParseIP("8.8.4.4"), Port: 53}); err != nil {
+			t.Fatal(err)
+		}
+		uosRx, _, err := uosSess.ReadFrom()
+		if err != nil || string(uosRx) != "TUIC-UOS:PING-UOS" {
+			t.Fatalf("TUIC udp_over_stream mismatch: %q err=%v", string(uosRx), err)
+		}
+	})
+
+	// -------------------------------------------------------------------------
+	// 4. SSH Tunnel: Pinned host_key Pass AND Mismatch Rejection + Encrypted Private Key
+	// -------------------------------------------------------------------------
+	t.Run("SSH_PinnedHostKey_Pass_And_MismatchReject_EncryptedKey", func(t *testing.T) {
+		_, hostPriv, _ := ed25519.GenerateKey(rand.Reader)
+		hostSigner, _ := ssh.NewSignerFromKey(hostPriv)
+		pinnedAuthorizedKey := strings.TrimSpace(string(ssh.MarshalAuthorizedKey(hostSigner.PublicKey())))
+
+		_, wrongPriv, _ := ed25519.GenerateKey(rand.Reader)
+		wrongSigner, _ := ssh.NewSignerFromKey(wrongPriv)
+		wrongAuthorizedKey := strings.TrimSpace(string(ssh.MarshalAuthorizedKey(wrongSigner.PublicKey())))
+
+		// Generate passphrase-encrypted RSA client private key (PEM Proc-Type: 4,ENCRYPTED)
+		cliRSA, _ := rsa.GenerateKey(rand.Reader, 2048)
+		cliSigner, _ := ssh.NewSignerFromKey(cliRSA)
+		keyPass := "ssh-key-secret-2027"
+		// MarshalEncryptedPrivateKey / x509.EncryptPEMBlock for test fixture
+		//nolint:staticcheck // Intentional test fixture for RFC 1423 encrypted PEM support in ssh.ParseRawPrivateKeyWithPassphrase
+		encBlock, err := x509.EncryptPEMBlock(rand.Reader, "RSA PRIVATE KEY", x509.MarshalPKCS1PrivateKey(cliRSA), []byte(keyPass), x509.PEMCipherAES256)
+		if err != nil {
+			t.Fatal(err)
+		}
+		encPrivPEM, _ := pemToJSONEscaped(string(pem.EncodeToMemory(encBlock)))
+
+		sshCfg := &ssh.ServerConfig{
+			PublicKeyCallback: func(_ ssh.ConnMetadata, pub ssh.PublicKey) (*ssh.Permissions, error) {
+				if bytes.Equal(pub.Marshal(), cliSigner.PublicKey().Marshal()) {
+					return &ssh.Permissions{}, nil
+				}
+				return nil, fmt.Errorf("unauthorized key")
+			},
+		}
+		sshCfg.AddHostKey(hostSigner)
+
+		sshLn, err := net.Listen("tcp", "127.0.0.1:0")
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer sshLn.Close()
+		go func() {
+			for {
+				tc, err := sshLn.Accept()
+				if err != nil {
+					return
+				}
+				go func(c net.Conn) {
+					sc, chans, reqs, err := ssh.NewServerConn(c, sshCfg)
+					if err != nil {
+						_ = c.Close()
+						return
+					}
+					defer sc.Close()
+					go ssh.DiscardRequests(reqs)
+					for newCh := range chans {
+						if newCh.ChannelType() != "direct-tcpip" {
+							_ = newCh.Reject(ssh.UnknownChannelType, "unsupported")
+							continue
+						}
+						var d struct {
+							Host string
+							Port uint32
+							Orig string
+							OP   uint32
+						}
+						_ = ssh.Unmarshal(newCh.ExtraData(), &d)
+						up, err := net.Dial("tcp", fmt.Sprintf("%s:%d", d.Host, d.Port))
+						if err != nil {
+							_ = newCh.Reject(ssh.ConnectionFailed, err.Error())
+							continue
+						}
+						ch, rqs, err := newCh.Accept()
+						if err != nil {
+							_ = up.Close()
+							continue
+						}
+						go ssh.DiscardRequests(rqs)
+						go func() {
+							defer ch.Close()
+							defer up.Close()
+							go func() { _, _ = io.Copy(up, ch) }()
+							_, _ = io.Copy(ch, up)
+						}()
+					}
+				}(tc)
+			}
+		}()
+
+		tPort := targetPort
+
+		// 4a. Wrong pinned host_key MUST fail handshake!
+		_, outsBad, primaryBad, err := ParseAndBuildConfig(fmt.Sprintf(`{
+			"outbounds":[{
+				"type":"ssh","tag":"ssh-bad","server":"127.0.0.1","server_port":%d,
+				"user":"tester","private_key":%s,"private_key_passphrase":"%s",
+				"host_key":["%s"],"host_key_algorithms":["ssh-ed25519"]
+			}]
+		}`, sshLn.Addr().(*net.TCPAddr).Port, encPrivPEM, keyPass, wrongAuthorizedKey))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := primaryBad.DialTCP(t.Context(), common.TargetAddr{Host: "127.0.0.1", Port: uint16(tPort)}); err == nil {
+			for _, o := range outsBad {
+				_ = o.Close()
+			}
+			t.Fatal("SSH outbound accepted mismatched pinned host_key!")
+		}
+		for _, o := range outsBad {
+			_ = o.Close()
+		}
+
+		// 4b. Matching pinned host_key + encrypted private key MUST succeed!
+		_, outsGood, primaryGood, err := ParseAndBuildConfig(fmt.Sprintf(`{
+			"outbounds":[{
+				"type":"ssh","tag":"ssh-good","server":"127.0.0.1","server_port":%d,
+				"user":"tester","private_key":%s,"private_key_passphrase":"%s",
+				"host_key":["%s"],"host_key_algorithms":["ssh-ed25519"]
+			}]
+		}`, sshLn.Addr().(*net.TCPAddr).Port, encPrivPEM, keyPass, pinnedAuthorizedKey))
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer func() {
+			for _, o := range outsGood {
+				_ = o.Close()
+			}
+		}()
+		sshConn, err := primaryGood.DialTCP(t.Context(), common.TargetAddr{Host: "127.0.0.1", Port: uint16(tPort)})
+		if err != nil {
+			t.Fatalf("SSH DialTCP with matching pinned host_key failed: %v", err)
+		}
+		_, _ = fmt.Fprintf(sshConn, "GET /echo HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n\r\n")
+		sshResp, _ := io.ReadAll(sshConn)
+		_ = sshConn.Close()
+		if !strings.Contains(string(sshResp), "SUPERRAY-CLEANROOM-OK") {
+			t.Fatalf("SSH response mismatch: %q", string(sshResp))
+		}
+	})
+
+	// -------------------------------------------------------------------------
+	// 5. OpenVPN 2.6+: Compression Modes (v1, v1-swap, v2, Raw LZ4), Anti-Replay,
+	//    tls-crypt-v2, tls-ekm, Encrypted <key>, Multi-Remote Failover, and Live P_CONTROL_SOFT_RESET_V1 Renegotiation
+	// -------------------------------------------------------------------------
+	t.Run("OpenVPN_CompModes_LZ4_AntiReplay_TLSCryptV2_TLSEKM_MultiRemote_And_SoftResetRenegotiation", func(t *testing.T) {
+		// 5a. Compression wire modes (v1, v1-swap 0xFB + 0x69 LZ4, v2 0-byte / 0x50,0x00 / 0x50,0x01 LZ4) & Anti-Replay
+		key2 := make([]byte, 256)
+		_, _ = rand.Read(key2)
+		srvKey2 := make([]byte, 256)
+		copy(srvKey2[0:128], key2[128:256])
+		copy(srvKey2[128:256], key2[0:128])
+
+		for _, mode := range []string{"v1", "v1-swap", "v2"} {
+			cliDC, err := openvpn.NewDataChannelCrypto("AES-256-GCM", "SHA256", key2, true, 7, 0, true, mode)
+			if err != nil {
+				t.Fatal(err)
+			}
+			srvDC, err := openvpn.NewDataChannelCrypto("AES-256-GCM", "SHA256", srvKey2, true, 7, 0, true, mode)
+			if err != nil {
+				t.Fatal(err)
+			}
+			// Test both standard IPv4 first byte (0x45) AND 0x50 first byte (triggers v2 [0x50, 0x00] escape!)
+			for _, pfx := range []byte{0x45, 0x50} {
+				orig := append([]byte{pfx}, []byte("-OPENVPN-COMP-PAYLOAD-1234567890")...)
+				w, err := cliDC.EncryptDataPacket(orig)
+				if err != nil {
+					t.Fatal(err)
+				}
+				dec, err := srvDC.DecryptDataPacket(w)
+				if err != nil || !bytes.Equal(dec, orig) {
+					t.Fatalf("OpenVPN compMode=%s pfx=0x%02x roundtrip mismatch: got=%x err=%v", mode, pfx, dec, err)
+				}
+				// Replaying the exact same wire packet MUST be rejected by anti-replay!
+				if _, replayErr := srvDC.DecryptDataPacket(w); replayErr == nil {
+					t.Fatalf("OpenVPN compMode=%s failed to reject replayed packet!", mode)
+				}
+			}
+		}
+
+		// Verify LZ4 raw block decompressor on compressed OpenVPN `0x69` (`v1-swap`) and `[0x50, 0x01]` (`v2`) server downlink packets!
+		// Construct a valid raw LZ4 block for "ABCDABCDABCDABCDEND" (literal "ABCD" + match offset=4, len=12 (token low nibble=8) + trailing literal "END"):
+		// Seq 1: token = (4 << 4) | 8 = 0x48, literals = "ABCD", offset = 0x04, 0x00 (LE 4) -> produces "ABCD" + 12 bytes = "ABCDABCDABCDABCD"
+		// Seq 2 (final): token = (3 << 4) | 0 = 0x30, literals = "END"
+		lz4Raw := []byte{0x48, 'A', 'B', 'C', 'D', 0x04, 0x00, 0x30, 'E', 'N', 'D'}
+		wantLZ4Plain := []byte("ABCDABCDABCDABCDEND")
+		gotLZ4, err := openvpn.DecompressLZ4Block(lz4Raw, 4096)
+		if err != nil || !bytes.Equal(gotLZ4, wantLZ4Plain) {
+			t.Fatalf("DecompressLZ4Block mismatch: got=%q err=%v", string(gotLZ4), err)
+		}
+
+		// Encrypt `[0x50, 0x01] || lz4Raw` from a raw (no-comp) server DC to a `v2` client DC -> client must decompress transparently!
+		rawSrvDC, _ := openvpn.NewDataChannelCrypto("CHACHA20-POLY1305", "SHA256", srvKey2, true, 9, 0, false)
+		v2CliDC, _ := openvpn.NewDataChannelCrypto("CHACHA20-POLY1305", "SHA256", key2, true, 9, 0, true, "v2")
+		lz4V2Wire, err := rawSrvDC.EncryptDataPacket(append([]byte{0x50, 0x01}, lz4Raw...))
+		if err != nil {
+			t.Fatal(err)
+		}
+		decV2LZ4, err := v2CliDC.DecryptDataPacket(lz4V2Wire)
+		if err != nil || !bytes.Equal(decV2LZ4, wantLZ4Plain) {
+			t.Fatalf("OpenVPN LZ4v2 [0x50, 0x01] downlink decompress failed: got=%q err=%v", string(decV2LZ4), err)
+		}
+
+		// Encrypt `[0x69] || lz4Raw[1:] || lz4Raw[0]` (OpenVPN `comp-lz4.c` tail-swapped `LZ4_COMPRESS_BYTE`) to a `v1-swap` client DC!
+		v1SwapCliDC, _ := openvpn.NewDataChannelCrypto("CHACHA20-POLY1305", "SHA256", key2, true, 9, 0, true, "v1-swap")
+		swappedLZ4 := make([]byte, 1+len(lz4Raw))
+		swappedLZ4[0] = 0x69
+		copy(swappedLZ4[1:len(lz4Raw)], lz4Raw[1:])
+		swappedLZ4[len(lz4Raw)] = lz4Raw[0]
+		lz4V1SwapWire, err := rawSrvDC.EncryptDataPacket(swappedLZ4)
+		if err != nil {
+			t.Fatal(err)
+		}
+		decV1SwapLZ4, err := v1SwapCliDC.DecryptDataPacket(lz4V1SwapWire)
+		if err != nil || !bytes.Equal(decV1SwapLZ4, wantLZ4Plain) {
+			t.Fatalf("OpenVPN LZ4 v1-swap (0x69) downlink decompress failed: got=%q err=%v", string(decV1SwapLZ4), err)
+		}
+
+		// 5b. Full Live OpenVPN TCP Tunnel Testing:
+		//     - Encrypted `<key>` PEM with `#superray-key-passphrase`
+		//     - `tls-crypt-v2` (`P_CONTROL_HARD_RESET_CLIENT_V3` opcode 10 + `WKc` metadata tail!)
+		//     - Multi-remote failover (`remote 127.0.0.1 <dead_tcp_port> tcp` -> `remote 127.0.0.1 <live_tcp_port> tcp`)
+		//     - `key-derivation tls-ekm` (`RFC 5705 EXPORTER-OpenVPN-datakeys`)
+		//     - Pushed `ifconfig-ipv6`, split `route`, `compress stub-v2`
+		//     - Live `P_CONTROL_SOFT_RESET_V1` key renegotiation (`key_id = 0 -> 1`) with uninterrupted `utun` IPv4 + IPv6 packet delivery!
+		caPEM, _, _, cliCertPEM, cliKeyPEM, ovpnSrvCert := generateTestCertPair(t)
+		blk, _ := pem.Decode([]byte(cliKeyPEM))
+		ovpnKeyPass := "ovpn-pem-pass-2027"
+		//nolint:staticcheck // Intentional RFC 1423 encrypted <key> block test
+		encCliKeyBlk, err := x509.EncryptPEMBlock(rand.Reader, blk.Type, blk.Bytes, []byte(ovpnKeyPass), x509.PEMCipherAES256)
+		if err != nil {
+			t.Fatal(err)
+		}
+		encCliKeyPEM := string(pem.EncodeToMemory(encCliKeyBlk))
+
+		// Build tls-crypt-v2 client PEM: 256B static key + 48B WKc
+		v2StaticKey := make([]byte, 256)
+		wkcBytes := bytes.Repeat([]byte{0xA5}, 48)
+		_, _ = rand.Read(v2StaticKey)
+		tlsCryptV2ClientPEM := string(pem.EncodeToMemory(&pem.Block{
+			Type:  "OpenVPN tls-crypt-v2 client key",
+			Bytes: append(append([]byte(nil), v2StaticKey...), wkcBytes...),
+		}))
+
+		// Closed TCP port for multi-remote failover verification
+		deadLn, err := net.Listen("tcp", "127.0.0.1:0")
+		if err != nil {
+			t.Fatal(err)
+		}
+		deadPort := deadLn.Addr().(*net.TCPAddr).Port
+		_ = deadLn.Close()
+
+		liveLn, err := net.Listen("tcp", "127.0.0.1:0")
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer liveLn.Close()
+		livePort := liveLn.Addr().(*net.TCPAddr).Port
+
+		triggerRenegCh := make(chan struct{})
+		renegDoneCh := make(chan struct{})
+		sawHardResetV3 := make(chan bool, 1)
+
+		go runTestOpenVPNTLSCryptV2RenegTCPServer(t, liveLn, v2StaticKey, wkcBytes, caPEM, ovpnSrvCert, triggerRenegCh, renegDoneCh, sawHardResetV3)
+
+		fds, err := syscall.Socketpair(syscall.AF_UNIX, syscall.SOCK_DGRAM, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer syscall.Close(fds[0])
+		defer syscall.Close(fds[1])
+
+		ovpnCfg := fmt.Sprintf(`client
+dev tun
+proto tcp
+remote 127.0.0.1 %d tcp
+remote 127.0.0.1 %d tcp
+cipher CHACHA20-POLY1305
+auth SHA256
+#superray-key-passphrase %s
+<ca>
+%s</ca>
+<cert>
+%s</cert>
+<key>
+%s</key>
+<tls-crypt-v2>
+%s</tls-crypt-v2>
+`, deadPort, livePort, base64.StdEncoding.EncodeToString([]byte(ovpnKeyPass)), caPEM, cliCertPEM, encCliKeyPEM, tlsCryptV2ClientPEM)
+
+		prof, err := openvpn.ParseAndValidateOVPN(ovpnCfg, "OVPN-2.6-Full", "", "")
+		if err != nil {
+			t.Fatalf("ParseAndValidateOVPN tls-crypt-v2 + encrypted key failed: %v", err)
+		}
+		profJSON, err := prof.ToJSON()
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		var gotNetCfg openvpn.DynamicTunnelSettings
+		netReadyCh := make(chan struct{}, 1)
+		tun, err := openvpn.StartTunnel(profJSON, fds[0], openvpn.TunnelCallbacks{
+			OnNetworkSettings: func(cfg openvpn.DynamicTunnelSettings) {
+				gotNetCfg = cfg
+				select {
+				case netReadyCh <- struct{}{}:
+				default:
+				}
+			},
+		})
+		if err != nil {
+			t.Fatalf("OpenVPN StartTunnel (failover + tls-crypt-v2 + tls-ekm + encrypted key) failed: %v", err)
+		}
+		defer tun.Stop()
+
+		select {
+		case <-netReadyCh:
+		case <-time.After(3 * time.Second):
+			t.Fatal("timed out waiting for OpenVPN OnNetworkSettings")
+		}
+		if ok := <-sawHardResetV3; !ok {
+			t.Fatal("server did not observe valid P_CONTROL_HARD_RESET_CLIENT_V3 with WKc!")
+		}
+		if gotNetCfg.IPv6Address != "fd00:beef::2" || gotNetCfg.IPv6PrefixLength != 64 || gotNetCfg.RedirectGateway || len(gotNetCfg.Routes) != 1 || gotNetCfg.Routes[0].Network != "10.99.0.0" {
+			t.Fatalf("pushed split routes / IPv6 mismatch: %+v", gotNetCfg)
+		}
+
+		// Send IPv4 packet on key_id = 0 via utun socketpair and verify echo
+		ipv4Pkt := make([]byte, 28)
+		ipv4Pkt[0] = 0x45
+		copy(ipv4Pkt[20:], []byte("KEY0-V4!"))
+		utunV4 := make([]byte, 4+len(ipv4Pkt))
+		binary.BigEndian.PutUint32(utunV4[0:4], syscall.AF_INET)
+		copy(utunV4[4:], ipv4Pkt)
+		if _, err := syscall.Write(fds[1], utunV4); err != nil {
+			t.Fatal(err)
+		}
+		rxBuf := make([]byte, 2048)
+		_ = syscall.SetNonblock(fds[1], false)
+		rn, err := syscall.Read(fds[1], rxBuf)
+		if err != nil || !bytes.Equal(rxBuf[4:rn], ipv4Pkt) {
+			t.Fatalf("key_id=0 IPv4 echo mismatch: got=%x err=%v", rxBuf[:rn], err)
+		}
+
+		// Trigger live server `P_CONTROL_SOFT_RESET_V1` renegotiation to `key_id = 1`!
+		close(triggerRenegCh)
+		select {
+		case <-renegDoneCh:
+		case <-time.After(5 * time.Second):
+			t.Fatal("timed out waiting for live OpenVPN P_CONTROL_SOFT_RESET_V1 key_id=1 renegotiation")
+		}
+		time.Sleep(50 * time.Millisecond)
+
+		// Send IPv6 packet (40B header + payload) after key rotation -> must encrypt & echo on `key_id = 1`!
+		ipv6Pkt := make([]byte, 48)
+		ipv6Pkt[0] = 0x60 // IPv6 version 6
+		copy(ipv6Pkt[40:], []byte("KEY1-V6!"))
+		utunV6 := make([]byte, 4+len(ipv6Pkt))
+		binary.BigEndian.PutUint32(utunV6[0:4], syscall.AF_INET6)
+		copy(utunV6[4:], ipv6Pkt)
+		if _, err := syscall.Write(fds[1], utunV6); err != nil {
+			t.Fatal(err)
+		}
+		rn6, err := syscall.Read(fds[1], rxBuf)
+		if err != nil || binary.BigEndian.Uint32(rxBuf[0:4]) != syscall.AF_INET6 || !bytes.Equal(rxBuf[4:rn6], ipv6Pkt) {
+			t.Fatalf("key_id=1 post-renegotiation IPv6 echo mismatch: got=%x err=%v", rxBuf[:rn6], err)
+		}
+	})
+}
+
+func serveSS2022ConnWithPreReadSalt(c net.Conn, psk []byte, cSalt [16]byte) {
+	cSub := make([]byte, 16)
+	blake3.DeriveKey(cSub, "shadowsocks 2022 session subkey", append(append([]byte(nil), psk...), cSalt[:]...))
+	cBlk, _ := aes.NewCipher(cSub)
+	cAEAD, _ := cipher.NewGCM(cBlk)
+	var cNonce [12]byte
+	incN := func(n *[12]byte) {
+		for i := 0; i < 12; i++ {
+			n[i]++
+			if n[i] != 0 {
+				return
+			}
+		}
+	}
+
+	encFixed := make([]byte, 11+16)
+	if _, err := io.ReadFull(c, encFixed); err != nil {
+		return
+	}
+	fixed, err := cAEAD.Open(nil, cNonce[:], encFixed, nil)
+	if err != nil || fixed[0] != 0x00 {
+		return
+	}
+	incN(&cNonce)
+	varLen := int(binary.BigEndian.Uint16(fixed[9:11]))
+	encVar := make([]byte, varLen+16)
+	if _, err := io.ReadFull(c, encVar); err != nil {
+		return
+	}
+	varPlain, err := cAEAD.Open(nil, cNonce[:], encVar, nil)
+	if err != nil {
+		return
+	}
+	incN(&cNonce)
+
+	vr := bytes.NewReader(varPlain)
+	dst, _, err := common.ReadSOCKS5Addr(vr)
+	if err != nil {
+		return
+	}
+	var padLen uint16
+	_ = binary.Read(vr, binary.BigEndian, &padLen)
+	if padLen > 0 {
+		_, _ = io.ReadFull(vr, make([]byte, int(padLen)))
+	}
+	initData, _ := io.ReadAll(vr)
+
+	// Support BOTH regular TCP destination AND `sp.v2.udp-over-tcp.arpa:0` (sing-uot v2)!
+	var up net.Conn
+	if dst.Host == common.UoTV2MagicHost {
+		pCli, pSrv := net.Pipe()
+		up = pCli
+		go func() {
+			defer pSrv.Close()
+			if _, _, err := common.ReadUoTV2Request(pSrv); err != nil {
+				return
+			}
+			for {
+				pay, addr, err := common.ReadUoTV2Packet(pSrv)
+				if err != nil {
+					return
+				}
+				_ = common.WriteUoTV2Packet(pSrv, append([]byte("SS2022-UOT:"), pay...), addr)
+			}
+		}()
+	} else {
+		var dErr error
+		up, dErr = net.Dial("tcp", dst.String())
+		if dErr != nil {
+			return
+		}
+	}
+	defer up.Close()
+	if len(initData) > 0 {
+		_, _ = up.Write(initData)
+	}
+
+	// Start client -> upstream decryptor immediately so streams whose initial header carried only
+	// a protocol preamble (e.g. 8-byte sing-uot v2 Request) receive subsequent data chunks right away!
+	go func() {
+		for {
+			var el [2 + 16]byte
+			if _, err := io.ReadFull(c, el[:]); err != nil {
+				return
+			}
+			lb, err := cAEAD.Open(nil, cNonce[:], el[:], nil)
+			if err != nil {
+				return
+			}
+			incN(&cNonce)
+			cl := int(binary.BigEndian.Uint16(lb))
+			ed := make([]byte, cl+16)
+			if _, err := io.ReadFull(c, ed); err != nil {
+				return
+			}
+			pt, err := cAEAD.Open(nil, cNonce[:], ed, nil)
+			if err != nil {
+				return
+			}
+			incN(&cNonce)
+			_, _ = up.Write(pt)
+		}
+	}()
+
+	var sSalt [16]byte
+	_, _ = rand.Read(sSalt[:])
+	sSub := make([]byte, 16)
+	blake3.DeriveKey(sSub, "shadowsocks 2022 session subkey", append(append([]byte(nil), psk...), sSalt[:]...))
+	sBlk, _ := aes.NewCipher(sSub)
+	sAEAD, _ := cipher.NewGCM(sBlk)
+	var sNonce [12]byte
+
+	buf := make([]byte, 16384)
+	n, err := up.Read(buf)
+	if n <= 0 && err != nil {
+		return
+	}
+	firstChunk := buf[:n]
+
+	sFixed := make([]byte, 1+8+16+2)
+	sFixed[0] = 0x01
+	binary.BigEndian.PutUint64(sFixed[1:9], uint64(time.Now().Unix()))
+	copy(sFixed[9:25], cSalt[:])
+	binary.BigEndian.PutUint16(sFixed[25:27], uint16(len(firstChunk)))
+
+	out := bytes.NewBuffer(sSalt[:])
+	out.Write(sAEAD.Seal(nil, sNonce[:], sFixed, nil))
+	incN(&sNonce)
+	if len(firstChunk) > 0 {
+		out.Write(sAEAD.Seal(nil, sNonce[:], firstChunk, nil))
+		incN(&sNonce)
+	}
+	_, _ = c.Write(out.Bytes())
+
+	for {
+		rn, err := up.Read(buf)
+		if rn > 0 {
+			var lb [2]byte
+			binary.BigEndian.PutUint16(lb[:], uint16(rn))
+			_, _ = c.Write(sAEAD.Seal(nil, sNonce[:], lb[:], nil))
+			incN(&sNonce)
+			_, _ = c.Write(sAEAD.Seal(nil, sNonce[:], buf[:rn], nil))
+			incN(&sNonce)
+		}
+		if err != nil {
+			return
+		}
+	}
+}
+
+func serveSS2022WithUoTConn(c net.Conn, psk []byte) {
+	defer c.Close()
+	var cSalt [16]byte
+	if _, err := io.ReadFull(c, cSalt[:]); err != nil {
+		return
+	}
+	serveSS2022ConnWithPreReadSalt(c, psk, cSalt)
+}
+
+func serveShadowTLSv1Conn(cli net.Conn, donorAddr, dataBackendAddr string) {
+	defer cli.Close()
+	donor, err := net.Dial("tcp", donorAddr)
+	if err != nil {
+		return
+	}
+	defer donor.Close()
+
+	// Relay TLS 1.2 handshake records until both client and server send ChangeCipherSpec (0x14) + encrypted Finished (0x16)!
+	cliDone := make(chan error, 1)
+	srvDone := make(chan error, 1)
+	relayTLS12Handshake := func(dst, src net.Conn, done chan<- error) {
+		sawCCS := false
+		for {
+			var hdr [5]byte
+			if _, err := io.ReadFull(src, hdr[:]); err != nil {
+				done <- err
+				return
+			}
+			l := int(binary.BigEndian.Uint16(hdr[3:5]))
+			rec := make([]byte, 5+l)
+			copy(rec[:5], hdr[:])
+			if _, err := io.ReadFull(src, rec[5:]); err != nil {
+				done <- err
+				return
+			}
+			if _, err := dst.Write(rec); err != nil {
+				done <- err
+				return
+			}
+			if hdr[0] == 0x14 {
+				sawCCS = true
+			} else if sawCCS && hdr[0] == 0x16 {
+				done <- nil
+				return
+			}
+		}
+	}
+	go relayTLS12Handshake(donor, cli, cliDone)
+	go relayTLS12Handshake(cli, donor, srvDone)
+	if err := <-cliDone; err != nil {
+		return
+	}
+	if err := <-srvDone; err != nil {
+		return
+	}
+	_ = donor.Close()
+
+	backend, err := net.Dial("tcp", dataBackendAddr)
+	if err != nil {
+		return
+	}
+	defer backend.Close()
+	go func() { _, _ = io.Copy(backend, cli) }()
+	_, _ = io.Copy(cli, backend)
+}
+
+func serveShadowTLSv2Conn(cli net.Conn, pass []byte, donorAddr, dataBackendAddr string) {
+	defer cli.Close()
+	donor, err := net.Dial("tcp", donorAddr)
+	if err != nil {
+		return
+	}
+	defer donor.Close()
+
+	mac := hmac.New(sha1.New, pass)
+	var macMu sync.Mutex
+
+	// Copy server->client TLS records while hashing EVERY server-sent byte into HMAC-SHA1!
+	stopDonor := make(chan struct{})
+	go func() {
+		buf := make([]byte, 16384)
+		for {
+			select {
+			case <-stopDonor:
+				return
+			default:
+			}
+			_ = donor.SetReadDeadline(time.Now().Add(80 * time.Millisecond))
+			n, err := donor.Read(buf)
+			if n > 0 {
+				macMu.Lock()
+				mac.Write(buf[:n])
+				macMu.Unlock()
+				_, _ = cli.Write(buf[:n])
+			}
+			if err != nil {
+				if ne, ok := err.(net.Error); ok && ne.Timeout() {
+					continue
+				}
+				return
+			}
+		}
+	}()
+
+	var backend net.Conn
+	for {
+		var hdr [5]byte
+		if _, err := io.ReadFull(cli, hdr[:]); err != nil {
+			close(stopDonor)
+			return
+		}
+		l := int(binary.BigEndian.Uint16(hdr[3:5]))
+		body := make([]byte, l)
+		if _, err := io.ReadFull(cli, body); err != nil {
+			close(stopDonor)
+			return
+		}
+		if hdr[0] == 0x17 && l >= 8 {
+			macMu.Lock()
+			// Clone digest check via sum on current server-bytes HMAC
+			expect := mac.Sum(nil)[:8]
+			macMu.Unlock()
+			if hmac.Equal(body[:8], expect) {
+				close(stopDonor)
+				_ = donor.Close()
+				var dErr error
+				backend, dErr = net.Dial("tcp", dataBackendAddr)
+				if dErr != nil {
+					return
+				}
+				defer backend.Close()
+				if len(body) > 8 {
+					_, _ = backend.Write(body[8:])
+				}
+				break
+			}
+		}
+		// Forward handshake records to donor (WITHOUT hashing client->server bytes in v2!)
+		rec := append(hdr[:], body...)
+		_, _ = donor.Write(rec)
+	}
+
+	// Relay bidirectional ShadowTLS v2 ApplicationData frames
+	go func() {
+		for {
+			var hdr [5]byte
+			if _, err := io.ReadFull(cli, hdr[:]); err != nil || hdr[0] != 0x17 {
+				_ = backend.Close()
+				return
+			}
+			l := int(binary.BigEndian.Uint16(hdr[3:5]))
+			b := make([]byte, l)
+			if _, err := io.ReadFull(cli, b); err != nil {
+				_ = backend.Close()
+				return
+			}
+			_, _ = backend.Write(b)
+		}
+	}()
+	buf := make([]byte, 8192)
+	for {
+		n, err := backend.Read(buf)
+		if n > 0 {
+			rec := make([]byte, 5+n)
+			rec[0] = 0x17
+			rec[1] = 0x03
+			rec[2] = 0x03
+			binary.BigEndian.PutUint16(rec[3:5], uint16(n))
+			copy(rec[5:], buf[:n])
+			if _, wErr := cli.Write(rec); wErr != nil {
+				return
+			}
+		}
+		if err != nil {
+			return
+		}
+	}
+}
+
+func readTUICAddrForTest(r io.Reader) (common.TargetAddr, error) {
+	var atyp [1]byte
+	if _, err := io.ReadFull(r, atyp[:]); err != nil {
+		return common.TargetAddr{}, err
+	}
+	switch atyp[0] {
+	case 0x00:
+		var lb [1]byte
+		if _, err := io.ReadFull(r, lb[:]); err != nil {
+			return common.TargetAddr{}, err
+		}
+		b := make([]byte, int(lb[0])+2)
+		if _, err := io.ReadFull(r, b); err != nil {
+			return common.TargetAddr{}, err
+		}
+		return common.TargetAddr{Host: string(b[:lb[0]]), Port: binary.BigEndian.Uint16(b[lb[0]:])}, nil
+	case 0x01:
+		var b [6]byte
+		if _, err := io.ReadFull(r, b[:]); err != nil {
+			return common.TargetAddr{}, err
+		}
+		ip := net.IP(append([]byte(nil), b[:4]...))
+		return common.TargetAddr{Host: ip.String(), IP: ip, Port: binary.BigEndian.Uint16(b[4:6])}, nil
+	case 0x02:
+		var b [18]byte
+		if _, err := io.ReadFull(r, b[:]); err != nil {
+			return common.TargetAddr{}, err
+		}
+		ip := net.IP(append([]byte(nil), b[:16]...))
+		return common.TargetAddr{Host: ip.String(), IP: ip, Port: binary.BigEndian.Uint16(b[16:18])}, nil
+	default:
+		return common.TargetAddr{}, fmt.Errorf("bad tuic atyp %d", atyp[0])
+	}
+}
+
+func writeTUICAddrForTest(w *bytes.Buffer, a common.TargetAddr) {
+	if ip4 := a.IP.To4(); ip4 != nil {
+		w.WriteByte(0x01)
+		w.Write(ip4)
+		_ = binary.Write(w, binary.BigEndian, a.Port)
+		return
+	}
+	w.WriteByte(0x00)
+	w.WriteByte(byte(len(a.Host)))
+	w.WriteString(a.Host)
+	_ = binary.Write(w, binary.BigEndian, a.Port)
+}
+
+func runTestOpenVPNTLSCryptV2RenegTCPServer(
+	t *testing.T,
+	ln net.Listener,
+	staticKey []byte,
+	expectWKc []byte,
+	caPEM string,
+	srvTLSCert tls.Certificate,
+	triggerRenegCh <-chan struct{},
+	renegDoneCh chan<- struct{},
+	sawHardResetV3 chan<- bool,
+) {
+	conn, err := ln.Accept()
+	if err != nil {
+		return
+	}
+	defer conn.Close()
+
+	swappedKey := make([]byte, 256)
+	copy(swappedKey[0:128], staticKey[128:256])
+	copy(swappedKey[128:256], staticKey[0:128])
+	srvWrap, err := openvpn.NewControlWrapper("tls-crypt", -1, swappedKey, "SHA256", nil)
+	if err != nil {
+		return
+	}
+
+	var srvSID [8]byte
+	_, _ = rand.Read(srvSID[:])
+	var cliSID [8]byte
+	var writeMu sync.Mutex
+
+	writeTCPFrame := func(pkt []byte) {
+		writeMu.Lock()
+		defer writeMu.Unlock()
+		f := make([]byte, 2+len(pkt))
+		binary.BigEndian.PutUint16(f[0:2], uint16(len(pkt)))
+		copy(f[2:], pkt)
+		_, _ = conn.Write(f)
+	}
+
+	type srvKeySlot struct {
+		nextSendMID uint32
+		expectMID   uint32
+		tlsInR      *io.PipeReader
+		tlsInW      *io.PipeWriter
+		tlsOutR     *io.PipeReader
+		tlsOutW     *io.PipeWriter
+		dataCrypto  *openvpn.DataChannelCrypto
+	}
+	var slotMu sync.Mutex
+	var slots [8]*srvKeySlot
+
+	initSlot := func(kid uint8) *srvKeySlot {
+		inR, inW := io.Pipe()
+		outR, outW := io.Pipe()
+		s := &srvKeySlot{tlsInR: inR, tlsInW: inW, tlsOutR: outR, tlsOutW: outW}
+		slots[kid] = s
+		return s
+	}
+
+	sendCtrl := func(kid uint8, op byte, ackID *uint32, payload []byte) {
+		slotMu.Lock()
+		s := slots[kid]
+		var inner bytes.Buffer
+		if ackID != nil {
+			inner.WriteByte(1)
+			_ = binary.Write(&inner, binary.BigEndian, *ackID)
+			inner.Write(cliSID[:])
+		} else {
+			inner.WriteByte(0)
+		}
+		if op != 5 {
+			_ = binary.Write(&inner, binary.BigEndian, s.nextSendMID)
+			s.nextSendMID++
+			inner.Write(payload)
+		}
+		slotMu.Unlock()
+		pkt, err := srvWrap.WrapControlPacket((op<<3)|(kid&0x07), srvSID, inner.Bytes(), uint32(time.Now().Unix()), false)
+		if err == nil {
+			writeTCPFrame(pkt)
+		}
+	}
+
+	startSlotTLS := func(kid uint8, isInitial bool) {
+		slotMu.Lock()
+		s := slots[kid]
+		slotMu.Unlock()
+
+		go func() {
+			buf := make([]byte, 900)
+			for {
+				n, err := s.tlsOutR.Read(buf)
+				if err != nil {
+					return
+				}
+				sendCtrl(kid, 4, nil, buf[:n])
+			}
+		}()
+
+		go func() {
+			caPool := x509.NewCertPool()
+			caPool.AppendCertsFromPEM([]byte(caPEM))
+			tlsSrv := tls.Server(&pipeConn{r: s.tlsInR, w: s.tlsOutW}, &tls.Config{
+				Certificates: []tls.Certificate{srvTLSCert},
+				ClientAuth:   tls.RequireAndVerifyClientCert,
+				ClientCAs:    caPool,
+			})
+			if err := tlsSrv.Handshake(); err != nil {
+				return
+			}
+			var hdr [5]byte
+			if _, err := io.ReadFull(tlsSrv, hdr[:]); err != nil {
+				return
+			}
+			var preMaster [48]byte
+			var cR1, cR2 [32]byte
+			_, _ = io.ReadFull(tlsSrv, preMaster[:])
+			_, _ = io.ReadFull(tlsSrv, cR1[:])
+			_, _ = io.ReadFull(tlsSrv, cR2[:])
+			for i := 0; i < 4; i++ {
+				var sl uint16
+				if err := binary.Read(tlsSrv, binary.BigEndian, &sl); err != nil {
+					return
+				}
+				if sl > 0 {
+					_, _ = io.ReadFull(tlsSrv, make([]byte, int(sl)))
+				}
+			}
+
+			var sR1, sR2 [32]byte
+			_, _ = rand.Read(sR1[:])
+			_, _ = rand.Read(sR2[:])
+			var resp bytes.Buffer
+			resp.Write([]byte{0, 0, 0, 0, 0x02})
+			resp.Write(sR1[:])
+			resp.Write(sR2[:])
+			srvOpt := "V4,dev-type tun,link-mtu 1542,tun-mtu 1400,proto TCPv4_SERVER,cipher CHACHA20-POLY1305,auth SHA256,keysize 256,key-method 2,tls-server\x00"
+			_ = binary.Write(&resp, binary.BigEndian, uint16(len(srvOpt)))
+			resp.WriteString(srvOpt)
+			_, _ = tlsSrv.Write(resp.Bytes())
+
+			// Export RFC 5705 `EXPORTER-OpenVPN-datakeys` (`key-derivation tls-ekm`)!
+			st := tlsSrv.ConnectionState()
+			ekm256, err := st.ExportKeyingMaterial("EXPORTER-OpenVPN-datakeys", nil, 256)
+			if err != nil {
+				return
+			}
+			srvKey2 := make([]byte, 256)
+			copy(srvKey2[0:128], ekm256[128:256])
+			copy(srvKey2[128:256], ekm256[0:128])
+			dc, err := openvpn.NewDataChannelCrypto("CHACHA20-POLY1305", "SHA256", srvKey2, true, 55, kid, true, "v2")
+			if err != nil {
+				return
+			}
+
+			if isInitial {
+				prBuf := make([]byte, 256)
+				_, _ = tlsSrv.Read(prBuf)
+				slotMu.Lock()
+				s.dataCrypto = dc
+				slotMu.Unlock()
+				pushMsg := "\x00\x00\x00\x00PUSH_REPLY,topology subnet,route-gateway 10.8.0.1,ifconfig 10.8.0.9 255.255.255.0,ifconfig-ipv6 fd00:beef::2/64 fd00:beef::1,route 10.99.0.0 255.255.0.0,compress stub-v2,peer-id 55,cipher CHACHA20-POLY1305,key-derivation tls-ekm\x00"
+				_, _ = tlsSrv.Write([]byte(pushMsg))
+			} else {
+				slotMu.Lock()
+				s.dataCrypto = dc
+				slotMu.Unlock()
+				close(renegDoneCh)
+			}
+		}()
+	}
+
+	initSlot(0)
+	startSlotTLS(0, true)
+
+	// Wait for test trigger to send `P_CONTROL_SOFT_RESET_V1` (opcode 3) on `key_id = 1`
+	go func() {
+		<-triggerRenegCh
+		slotMu.Lock()
+		initSlot(1)
+		slotMu.Unlock()
+		startSlotTLS(1, false)
+		sendCtrl(1, 3, nil, nil) // P_CONTROL_SOFT_RESET_V1 (mid=0) on key_id=1
+	}()
+
+	for {
+		var lenBuf [2]byte
+		if _, err := io.ReadFull(conn, lenBuf[:]); err != nil {
+			return
+		}
+		pkt := make([]byte, int(binary.BigEndian.Uint16(lenBuf[:])))
+		if _, err := io.ReadFull(conn, pkt); err != nil {
+			return
+		}
+		op := pkt[0] >> 3
+		kid := pkt[0] & 0x07
+
+		if op == 9 || op == 6 {
+			slotMu.Lock()
+			s := slots[kid]
+			var dc *openvpn.DataChannelCrypto
+			if s != nil {
+				dc = s.dataCrypto
+			}
+			slotMu.Unlock()
+			if dc != nil {
+				if ipPkt, err := dc.DecryptDataPacket(pkt); err == nil {
+					if echoWire, err := dc.EncryptDataPacket(ipPkt); err == nil {
+						writeTCPFrame(echoWire)
+					}
+				}
+			}
+			continue
+		}
+
+		// Check for P_CONTROL_HARD_RESET_CLIENT_V3 (opcode 10) carrying trailing WKc!
+		unwrapIn := pkt
+		if op == 10 && len(pkt) > len(expectWKc) && bytes.Equal(pkt[len(pkt)-len(expectWKc):], expectWKc) {
+			unwrapIn = pkt[:len(pkt)-len(expectWKc)]
+			select {
+			case sawHardResetV3 <- true:
+			default:
+			}
+		}
+
+		opKey, sid, inner, err := srvWrap.UnwrapControlPacket(unwrapIn)
+		if err != nil {
+			continue
+		}
+		cliSID = sid
+		ctrlOp := opKey >> 3
+		r := bytes.NewReader(inner)
+		ac, _ := r.ReadByte()
+		if ac > 0 {
+			_, _ = io.ReadFull(r, make([]byte, int(ac)*4+8))
+		}
+		if ctrlOp == 5 || r.Len() < 4 {
+			continue
+		}
+		var mid uint32
+		_ = binary.Read(r, binary.BigEndian, &mid)
+		body, _ := io.ReadAll(r)
+
+		if ctrlOp == 10 || ctrlOp == 7 { // HARD_RESET_CLIENT_V3 or V2
+			slotMu.Lock()
+			slots[kid].expectMID = 1
+			slotMu.Unlock()
+			sendCtrl(kid, 8, &mid, nil) // HARD_RESET_SERVER_V2
+			continue
+		}
+		if ctrlOp == 3 { // Client P_CONTROL_SOFT_RESET_V1 (mid=0) on key_id=1
+			slotMu.Lock()
+			slots[kid].expectMID = 1
+			slotMu.Unlock()
+			sendCtrl(kid, 5, &mid, nil)
+			continue
+		}
+		sendCtrl(kid, 5, &mid, nil)
+		slotMu.Lock()
+		s := slots[kid]
+		var deliver bool
+		if s != nil && mid == s.expectMID {
+			s.expectMID++
+			deliver = len(body) > 0
+		}
+		slotMu.Unlock()
+		if deliver {
+			_, _ = s.tlsInW.Write(body)
+		}
 	}
 }

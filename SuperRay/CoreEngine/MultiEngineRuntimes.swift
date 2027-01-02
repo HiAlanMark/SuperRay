@@ -72,7 +72,7 @@ public enum ExtraCoreProtocolKind: String, Codable, CaseIterable, Identifiable, 
         case .tuic: return "TUIC v5"
         case .anytls: return "AnyTLS"
         case .ssh: return "SSH"
-        case .shadowtls: return "ShadowTLS v3"
+        case .shadowtls: return "ShadowTLS"
         }
     }
 
@@ -111,10 +111,18 @@ public struct ExtraCoreNodeSpec: Codable, Equatable, Sendable {
     public var sshPrivateKeyPassphrase: String
     public var sshClientVersion: String
 
-    // ShadowTLS v3 Inner Shadowsocks Options
+    // ShadowTLS v1/v2/v3 Inner Shadowsocks Options
     public var shadowTLSVersion: Int
     public var innerSSMethod: String
     public var innerSSPassword: String
+
+    // Official Extended Protocol Options (Backward-Compatible Defaults)
+    public var tuicHeartbeat: String
+    public var idleSessionCheckInterval: String
+    public var idleSessionTimeout: String
+    public var paddingScheme: [String]
+    public var sshHostKeys: [String]
+    public var sshHostKeyAlgorithms: [String]
 
     public init(
         proto: ExtraCoreProtocolKind = .tuic,
@@ -137,7 +145,13 @@ public struct ExtraCoreNodeSpec: Codable, Equatable, Sendable {
         sshClientVersion: String = "",
         shadowTLSVersion: Int = 3,
         innerSSMethod: String = "2022-blake3-aes-128-gcm",
-        innerSSPassword: String = ""
+        innerSSPassword: String = "",
+        tuicHeartbeat: String = "",
+        idleSessionCheckInterval: String = "",
+        idleSessionTimeout: String = "",
+        paddingScheme: [String] = [],
+        sshHostKeys: [String] = [],
+        sshHostKeyAlgorithms: [String] = []
     ) {
         self.superrayEngine = .extraCore
         self.proto = proto
@@ -161,6 +175,12 @@ public struct ExtraCoreNodeSpec: Codable, Equatable, Sendable {
         self.shadowTLSVersion = shadowTLSVersion
         self.innerSSMethod = innerSSMethod
         self.innerSSPassword = innerSSPassword
+        self.tuicHeartbeat = tuicHeartbeat
+        self.idleSessionCheckInterval = idleSessionCheckInterval
+        self.idleSessionTimeout = idleSessionTimeout
+        self.paddingScheme = paddingScheme
+        self.sshHostKeys = sshHostKeys
+        self.sshHostKeyAlgorithms = sshHostKeyAlgorithms
     }
 
     private enum CodingKeys: String, CodingKey {
@@ -169,6 +189,8 @@ public struct ExtraCoreNodeSpec: Codable, Equatable, Sendable {
         case sni, disableSNI, alpn, utlsFingerprint, skipCertVerify, minIdleSession
         case sshUser, sshPrivateKeyPEM, sshPrivateKeyPassphrase, sshClientVersion
         case shadowTLSVersion, innerSSMethod, innerSSPassword
+        case tuicHeartbeat, idleSessionCheckInterval, idleSessionTimeout, paddingScheme
+        case sshHostKeys, sshHostKeyAlgorithms
     }
 
     public init(from decoder: Decoder) throws {
@@ -196,6 +218,12 @@ public struct ExtraCoreNodeSpec: Codable, Equatable, Sendable {
         self.shadowTLSVersion = (try? c.decode(Int.self, forKey: .shadowTLSVersion)) ?? 3
         self.innerSSMethod = (try? c.decode(String.self, forKey: .innerSSMethod)) ?? "2022-blake3-aes-128-gcm"
         self.innerSSPassword = (try? c.decode(String.self, forKey: .innerSSPassword)) ?? ""
+        self.tuicHeartbeat = (try? c.decode(String.self, forKey: .tuicHeartbeat)) ?? ""
+        self.idleSessionCheckInterval = (try? c.decode(String.self, forKey: .idleSessionCheckInterval)) ?? ""
+        self.idleSessionTimeout = (try? c.decode(String.self, forKey: .idleSessionTimeout)) ?? ""
+        self.paddingScheme = (try? c.decode([String].self, forKey: .paddingScheme)) ?? []
+        self.sshHostKeys = (try? c.decode([String].self, forKey: .sshHostKeys)) ?? []
+        self.sshHostKeyAlgorithms = (try? c.decode([String].self, forKey: .sshHostKeyAlgorithms)) ?? []
     }
 
     public func buildExtendedOutbounds(primaryTag: String = "proxy") -> [[String: Any]] {
@@ -214,7 +242,7 @@ public struct ExtraCoreNodeSpec: Codable, Equatable, Sendable {
             if !cleanALPN.isEmpty {
                 tlsObj["alpn"] = cleanALPN
             }
-            return [[
+            var out: [String: Any] = [
                 "type": "tuic",
                 "tag": primaryTag,
                 "server": cleanServer,
@@ -225,7 +253,12 @@ public struct ExtraCoreNodeSpec: Codable, Equatable, Sendable {
                 "udp_relay_mode": udpRelayMode.isEmpty ? "native" : udpRelayMode,
                 "zero_rtt_handshake": zeroRTTHandshake,
                 "tls": tlsObj,
-            ]]
+            ]
+            let hb = tuicHeartbeat.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !hb.isEmpty {
+                out["heartbeat"] = hb
+            }
+            return [out]
 
         case .anytls:
             var tlsObj: [String: Any] = [
@@ -258,6 +291,18 @@ public struct ExtraCoreNodeSpec: Codable, Equatable, Sendable {
             if minIdleSession > 0 {
                 out["min_idle_session"] = minIdleSession
             }
+            let checkInt = idleSessionCheckInterval.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !checkInt.isEmpty {
+                out["idle_session_check_interval"] = checkInt
+            }
+            let idleTo = idleSessionTimeout.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !idleTo.isEmpty {
+                out["idle_session_timeout"] = idleTo
+            }
+            let cleanPad = paddingScheme.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
+            if !cleanPad.isEmpty {
+                out["padding_scheme"] = cleanPad
+            }
             return [out]
 
         case .ssh:
@@ -282,6 +327,14 @@ public struct ExtraCoreNodeSpec: Codable, Equatable, Sendable {
             if !cleanVer.isEmpty {
                 out["client_version"] = cleanVer
             }
+            let cleanHostKeys = sshHostKeys.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
+            if !cleanHostKeys.isEmpty {
+                out["host_key"] = cleanHostKeys
+            }
+            let cleanAlgos = sshHostKeyAlgorithms.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
+            if !cleanAlgos.isEmpty {
+                out["host_key_algorithms"] = cleanAlgos
+            }
             return [out]
 
         case .shadowtls:
@@ -289,8 +342,15 @@ public struct ExtraCoreNodeSpec: Codable, Equatable, Sendable {
             var tlsObj: [String: Any] = [
                 "enabled": true,
                 "server_name": cleanSNI,
+                "disable_sni": disableSNI,
                 "insecure": skipCertVerify,
             ]
+            let cleanALPN = alpn
+                .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+                .filter { !$0.isEmpty && $0.lowercased() != "h3" }
+            if !cleanALPN.isEmpty {
+                tlsObj["alpn"] = cleanALPN
+            }
             if !utlsFingerprint.isEmpty {
                 tlsObj["utls"] = [
                     "enabled": true,
@@ -399,9 +459,12 @@ public struct OpenVPNNodeSpec: Codable, Equatable, Sendable {
     public var caCertPEM: String
     public var clientCertPEM: String
     public var clientKeyPEM: String
+    public var clientKeyPassphrase: String
     /// `"none"`, `"tls-auth"`, `"tls-crypt"`, `"tls-crypt-v2"`
     public var tlsWrapDirective: String
     public var tlsWrapKeyPEM: String
+    /// `"1"`, `"0"`, or `"bidirectional"` (used for `tls-auth`)
+    public var keyDirection: String
 
     public init(
         useRawOVPNText: Bool = false,
@@ -416,8 +479,10 @@ public struct OpenVPNNodeSpec: Codable, Equatable, Sendable {
         caCertPEM: String = "",
         clientCertPEM: String = "",
         clientKeyPEM: String = "",
+        clientKeyPassphrase: String = "",
         tlsWrapDirective: String = "none",
-        tlsWrapKeyPEM: String = ""
+        tlsWrapKeyPEM: String = "",
+        keyDirection: String = "1"
     ) {
         self.superrayEngine = .openVPN
         self.useRawOVPNText = useRawOVPNText
@@ -432,8 +497,41 @@ public struct OpenVPNNodeSpec: Codable, Equatable, Sendable {
         self.caCertPEM = caCertPEM
         self.clientCertPEM = clientCertPEM
         self.clientKeyPEM = clientKeyPEM
+        self.clientKeyPassphrase = clientKeyPassphrase
         self.tlsWrapDirective = tlsWrapDirective
         self.tlsWrapKeyPEM = tlsWrapKeyPEM
+        self.keyDirection = keyDirection
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case superrayEngine, useRawOVPNText, rawOVPNContent
+        case remoteHost, remotePort, transportProtocol
+        case cipher, digest, username, password
+        case caCertPEM, clientCertPEM, clientKeyPEM, clientKeyPassphrase
+        case tlsWrapDirective, tlsWrapKeyPEM, keyDirection
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.superrayEngine = (try? c.decode(SuperRayEngineKind.self, forKey: .superrayEngine)) ?? .openVPN
+        let rawContent = (try? c.decode(String.self, forKey: .rawOVPNContent)) ?? ""
+        self.rawOVPNContent = rawContent
+        self.useRawOVPNText = (try? c.decode(Bool.self, forKey: .useRawOVPNText))
+            ?? !rawContent.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        self.remoteHost = (try? c.decode(String.self, forKey: .remoteHost)) ?? ""
+        self.remotePort = (try? c.decode(Int.self, forKey: .remotePort)) ?? 1194
+        self.transportProtocol = (try? c.decode(String.self, forKey: .transportProtocol)) ?? "udp"
+        self.cipher = (try? c.decode(String.self, forKey: .cipher)) ?? "AES-256-GCM"
+        self.digest = (try? c.decode(String.self, forKey: .digest)) ?? "SHA256"
+        self.username = (try? c.decode(String.self, forKey: .username)) ?? ""
+        self.password = (try? c.decode(String.self, forKey: .password)) ?? ""
+        self.caCertPEM = (try? c.decode(String.self, forKey: .caCertPEM)) ?? ""
+        self.clientCertPEM = (try? c.decode(String.self, forKey: .clientCertPEM)) ?? ""
+        self.clientKeyPEM = (try? c.decode(String.self, forKey: .clientKeyPEM)) ?? ""
+        self.clientKeyPassphrase = (try? c.decode(String.self, forKey: .clientKeyPassphrase)) ?? ""
+        self.tlsWrapDirective = (try? c.decode(String.self, forKey: .tlsWrapDirective)) ?? "none"
+        self.tlsWrapKeyPEM = (try? c.decode(String.self, forKey: .tlsWrapKeyPEM)) ?? ""
+        self.keyDirection = (try? c.decode(String.self, forKey: .keyDirection)) ?? "1"
     }
 
     public init(rawOVPNText: String) {
@@ -441,6 +539,7 @@ public struct OpenVPNNodeSpec: Codable, Equatable, Sendable {
             useRawOVPNText: !rawOVPNText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
             rawOVPNContent: rawOVPNText
         )
+        self.hydrateFieldsFromRawOVPNIfNeeded()
     }
 
     public var rawOVPNText: String {
@@ -451,50 +550,155 @@ public struct OpenVPNNodeSpec: Codable, Equatable, Sendable {
         }
     }
 
-    public func effectiveOVPNText() -> String {
-        if useRawOVPNText && !rawOVPNContent.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            return rawOVPNContent
+    /// Hydrates form fields (`<ca>`, `<cert>`, `<key>`, `<tls-auth>`, `<tls-crypt>`, `<tls-crypt-v2>`, `cipher`, `auth`, `key-direction`, `remote`, `proto`)
+    /// from `rawOVPNContent` so switching between `.ovpn` text mode and Visual Form mode never loses certificates or parameters.
+    public mutating func hydrateFieldsFromRawOVPNIfNeeded() {
+        let text = rawOVPNContent
+        guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+
+        func extractBlock(_ tag: String) -> String? {
+            let open = "<\(tag)>"
+            let close = "</\(tag)>"
+            guard let r1 = text.range(of: open, options: .caseInsensitive),
+                  let r2 = text.range(of: close, options: .caseInsensitive, range: r1.upperBound..<text.endIndex) else {
+                return nil
+            }
+            let inner = String(text[r1.upperBound..<r2.lowerBound]).trimmingCharacters(in: .whitespacesAndNewlines)
+            return inner.isEmpty ? nil : inner
         }
-        var lines: [String] = [
-            "client",
-            "dev tun",
-            "proto \(transportProtocol.lowercased() == "tcp" ? "tcp" : "udp")",
-            "remote \(remoteHost.trimmingCharacters(in: .whitespacesAndNewlines)) \(remotePort > 0 ? remotePort : 1194)",
-            "resolv-retry infinite",
-            "nobind",
-            "persist-key",
-            "persist-tun",
-            "remote-cert-tls server",
-            "cipher \(cipher.isEmpty ? "AES-256-GCM" : cipher)",
-            "auth \(digest.isEmpty ? "SHA256" : digest)",
-        ]
-        if !username.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            lines.append("auth-user-pass")
+
+        if caCertPEM.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, let ca = extractBlock("ca") {
+            caCertPEM = ca
         }
-        let cleanCA = caCertPEM.trimmingCharacters(in: .whitespacesAndNewlines)
-        if !cleanCA.isEmpty {
-            lines.append("<ca>\n\(cleanCA)\n</ca>")
+        if clientCertPEM.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, let cert = extractBlock("cert") {
+            clientCertPEM = cert
         }
-        let cleanCert = clientCertPEM.trimmingCharacters(in: .whitespacesAndNewlines)
-        if !cleanCert.isEmpty {
-            lines.append("<cert>\n\(cleanCert)\n</cert>")
+        if clientKeyPEM.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, let key = extractBlock("key") {
+            clientKeyPEM = key
         }
-        let cleanKey = clientKeyPEM.trimmingCharacters(in: .whitespacesAndNewlines)
-        if !cleanKey.isEmpty {
-            lines.append("<key>\n\(cleanKey)\n</key>")
-        }
-        let cleanWrapKey = tlsWrapKeyPEM.trimmingCharacters(in: .whitespacesAndNewlines)
-        if tlsWrapDirective != "none" && !cleanWrapKey.isEmpty {
-            if tlsWrapDirective == "tls-auth" {
-                lines.append("key-direction 1")
-                lines.append("<tls-auth>\n\(cleanWrapKey)\n</tls-auth>")
-            } else if tlsWrapDirective == "tls-crypt-v2" {
-                lines.append("<tls-crypt-v2>\n\(cleanWrapKey)\n</tls-crypt-v2>")
-            } else {
-                lines.append("<tls-crypt>\n\(cleanWrapKey)\n</tls-crypt>")
+        if tlsWrapKeyPEM.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            if let tc2 = extractBlock("tls-crypt-v2") {
+                tlsWrapDirective = "tls-crypt-v2"
+                tlsWrapKeyPEM = tc2
+            } else if let tc = extractBlock("tls-crypt") {
+                tlsWrapDirective = "tls-crypt"
+                tlsWrapKeyPEM = tc
+            } else if let ta = extractBlock("tls-auth") {
+                tlsWrapDirective = "tls-auth"
+                tlsWrapKeyPEM = ta
             }
         }
-        return lines.joined(separator: "\n")
+        if username.isEmpty, let authBlock = extractBlock("auth-user-pass") {
+            let authLines = authBlock.components(separatedBy: .newlines).map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
+            if authLines.count >= 1 { username = authLines[0] }
+            if authLines.count >= 2 && password.isEmpty { password = authLines[1] }
+        }
+
+        var inTag = false
+        for rawLine in text.components(separatedBy: .newlines) {
+            let line = rawLine.trimmingCharacters(in: .whitespacesAndNewlines)
+            if line.isEmpty || line.hasPrefix("#") || line.hasPrefix(";") { continue }
+            if line.hasPrefix("<") && !line.hasPrefix("</") { inTag = true; continue }
+            if line.hasPrefix("</") { inTag = false; continue }
+            if inTag { continue }
+
+            let parts = line.split(whereSeparator: \.isWhitespace).map(String.init)
+            guard let directive = parts.first?.lowercased() else { continue }
+            switch directive {
+            case "remote":
+                if remoteHost.isEmpty && parts.count >= 2 {
+                    remoteHost = parts[1]
+                    if parts.count >= 3, let p = Int(parts[2]), p > 0 { remotePort = p }
+                    if parts.count >= 4 {
+                        transportProtocol = parts[3].lowercased().hasPrefix("tcp") ? "tcp" : "udp"
+                    }
+                }
+            case "proto":
+                if parts.count >= 2 {
+                    transportProtocol = parts[1].lowercased().hasPrefix("tcp") ? "tcp" : "udp"
+                }
+            case "cipher":
+                if parts.count >= 2 {
+                    cipher = parts[1].uppercased()
+                }
+            case "data-ciphers":
+                if parts.count >= 2 {
+                    let firstCipher = parts[1].split(separator: ":").first.map(String.init) ?? ""
+                    if !firstCipher.isEmpty { cipher = firstCipher.uppercased() }
+                }
+            case "auth":
+                if parts.count >= 2 {
+                    digest = parts[1].uppercased()
+                }
+            case "key-direction":
+                if parts.count >= 2 {
+                    let kd = parts[1]
+                    if kd == "0" || kd == "1" { keyDirection = kd }
+                }
+            case "tls-auth":
+                if parts.count >= 3 {
+                    let kd = parts[2]
+                    if kd == "0" || kd == "1" { keyDirection = kd }
+                }
+            default:
+                break
+            }
+        }
+    }
+
+    public func effectiveOVPNText() -> String {
+        var baseText: String
+        if useRawOVPNText && !rawOVPNContent.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            baseText = rawOVPNContent
+        } else {
+            var lines: [String] = [
+                "client",
+                "dev tun",
+                "proto \(transportProtocol.lowercased() == "tcp" ? "tcp" : "udp")",
+                "remote \(remoteHost.trimmingCharacters(in: .whitespacesAndNewlines)) \(remotePort > 0 ? remotePort : 1194)",
+                "resolv-retry infinite",
+                "nobind",
+                "persist-key",
+                "persist-tun",
+                "remote-cert-tls server",
+                "cipher \(cipher.isEmpty ? "AES-256-GCM" : cipher)",
+                "auth \(digest.isEmpty ? "SHA256" : digest)",
+            ]
+            if !username.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                lines.append("auth-user-pass")
+            }
+            let cleanCA = caCertPEM.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !cleanCA.isEmpty {
+                lines.append("<ca>\n\(cleanCA)\n</ca>")
+            }
+            let cleanCert = clientCertPEM.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !cleanCert.isEmpty {
+                lines.append("<cert>\n\(cleanCert)\n</cert>")
+            }
+            let cleanKey = clientKeyPEM.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !cleanKey.isEmpty {
+                lines.append("<key>\n\(cleanKey)\n</key>")
+            }
+            let cleanWrapKey = tlsWrapKeyPEM.trimmingCharacters(in: .whitespacesAndNewlines)
+            if tlsWrapDirective != "none" && !cleanWrapKey.isEmpty {
+                if tlsWrapDirective == "tls-auth" {
+                    if keyDirection == "0" || keyDirection == "1" {
+                        lines.append("key-direction \(keyDirection)")
+                    }
+                    lines.append("<tls-auth>\n\(cleanWrapKey)\n</tls-auth>")
+                } else if tlsWrapDirective == "tls-crypt-v2" {
+                    lines.append("<tls-crypt-v2>\n\(cleanWrapKey)\n</tls-crypt-v2>")
+                } else {
+                    lines.append("<tls-crypt>\n\(cleanWrapKey)\n</tls-crypt>")
+                }
+            }
+            baseText = lines.joined(separator: "\n")
+        }
+        if !clientKeyPassphrase.isEmpty {
+            let b64 = Data(clientKeyPassphrase.utf8).base64EncodedString()
+            baseText += "\n#superray-key-passphrase \(b64)"
+        }
+        return baseText
     }
 }
 
@@ -549,7 +753,7 @@ public struct NativeSystemVPNNodeSpec: Codable, Equatable, Sendable {
         sharedSecret: String = "",
         pkcs12Base64: String = "",
         pkcs12Passphrase: String = "",
-        ikeEncryption: String = "AES-256-GCM",
+        ikeEncryption: String = "Auto",
         enablePFS: Bool = true,
         enableMOBIKE: Bool = true,
         sendAllTraffic: Bool = true
@@ -750,6 +954,52 @@ public enum SuperExtraCoreBridge {
         return false
     }
 
+    public static func allocateEphemeralLoopbackPort() -> Int? {
+        let fd = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP)
+        guard fd >= 0 else { return nil }
+        defer { Darwin.close(fd) }
+        var addr = sockaddr_in()
+        addr.sin_len = UInt8(MemoryLayout<sockaddr_in>.size)
+        addr.sin_family = sa_family_t(AF_INET)
+        addr.sin_port = 0
+        addr.sin_addr.s_addr = inet_addr("127.0.0.1")
+        let bound = withUnsafePointer(to: &addr) { ptr in
+            ptr.withMemoryRebound(to: sockaddr.self, capacity: 1) { sockPtr in
+                Darwin.bind(fd, sockPtr, socklen_t(MemoryLayout<sockaddr_in>.size))
+            }
+        }
+        guard bound == 0 else { return nil }
+        var assigned = sockaddr_in()
+        var len = socklen_t(MemoryLayout<sockaddr_in>.size)
+        let got = withUnsafeMutablePointer(to: &assigned) { ptr in
+            ptr.withMemoryRebound(to: sockaddr.self, capacity: 1) { sockPtr in
+                Darwin.getsockname(fd, sockPtr, &len)
+            }
+        }
+        guard got == 0 else { return nil }
+        return Int(UInt16(bigEndian: assigned.sin_port))
+    }
+
+    /// Starts an isolated loopback sidecar instance without disturbing active tunnel instances (used for chained ping probes).
+    public static func startEphemeralInstance(listenPort: Int, configJSON: String) -> Int32? {
+        let reply: [String: Any] = configJSON.withCString { cStr in
+            guard let ptr = SuperExtraCore_StartInstance(cStr) else { return ["ok": false] }
+            defer { SuperExtraCore_FreeString(ptr) }
+            let str = String(cString: ptr)
+            return (try? JSONSerialization.jsonObject(with: Data(str.utf8))) as? [String: Any] ?? ["ok": false]
+        }
+        guard (reply["ok"] as? Bool) == true,
+              let idNum = reply["id"] as? NSNumber else {
+            return nil
+        }
+        let handle = idNum.int32Value
+        guard waitForLoopbackPortReady(listenPort, maxWaitMs: 600) else {
+            stopInstances([handle])
+            return nil
+        }
+        return handle
+    }
+
     public static func stopInstances(_ ids: [Int32]) {
         for id in ids {
             if let ptr = SuperExtraCore_StopInstance(id) {
@@ -814,6 +1064,38 @@ public final class TorOnionRuntimeController: @unchecked Sendable {
     public func start(plan: TorSidecarPlan) async throws {
         await stop()
 
+        if readThreadRunningState() {
+            await Task.detached(priority: .utility) {
+                self.waitForThreadExitSync(timeoutSeconds: 2.0)
+            }.value
+            if readThreadRunningState() {
+                throw NSError(
+                    domain: "TorOnionEngine",
+                    code: -11,
+                    userInfo: [NSLocalizedDescriptionKey: "上一轮 Tor 洋葱路由线程正在安全退出，请稍候 1~2 秒后再试。"]
+                )
+            }
+        }
+
+        let cleanBridges = plan.spec.customBridges
+            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { !$0.isEmpty }
+        let unsupportedPTPrefixes = ["obfs4 ", "obfs3 ", "snowflake ", "webtunnel ", "meek_lite ", "meek ", "conjure "]
+        for bridgeLine in cleanBridges {
+            var normalized = bridgeLine.lowercased()
+            if normalized.hasPrefix("bridge ") {
+                normalized = String(normalized.dropFirst("bridge ".count)).trimmingCharacters(in: .whitespaces)
+            }
+            if let matchedPT = unsupportedPTPrefixes.first(where: { normalized.hasPrefix($0) }) {
+                let ptName = matchedPT.trimmingCharacters(in: .whitespaces)
+                throw NSError(
+                    domain: "TorOnionEngine",
+                    code: -12,
+                    userInfo: [NSLocalizedDescriptionKey: "系统沙盒禁止拉起外部可插拔传输子进程 (\(ptName))。请改用原生 IP:Port [指纹] 网桥，或在「前置跳板节点」中任选一个代理节点直连 Tor 网络。"]
+                )
+            }
+        }
+
         let fm = FileManager.default
         let dataDir = SuperRayConstants.runtimeDirectoryURL().appendingPathComponent("tor-data", isDirectory: true)
         try fm.createDirectory(at: dataDir, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
@@ -860,13 +1142,14 @@ public final class TorOnionRuntimeController: @unchecked Sendable {
             }
         }
 
-        let cleanBridges = plan.spec.customBridges
-            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
-            .filter { !$0.isEmpty }
         if !cleanBridges.isEmpty {
             args.append(contentsOf: ["--UseBridges", "1"])
             for b in cleanBridges {
-                args.append(contentsOf: ["--Bridge", b])
+                var cleanLine = b
+                if cleanLine.lowercased().hasPrefix("bridge ") {
+                    cleanLine = String(cleanLine.dropFirst("bridge ".count)).trimmingCharacters(in: .whitespaces)
+                }
+                args.append(contentsOf: ["--Bridge", cleanLine])
             }
         }
 
@@ -1260,12 +1543,21 @@ public final class SuperOpenVPNRuntimeController: @unchecked Sendable {
             return nil
         }
 
+        let resolvedRemote = ((root["resolvedRemoteIP"] as? String) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         let rawRemote = ((root["remoteHost"] as? String) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         var v4Probe = in_addr()
         var v6Probe = in6_addr()
+
+        var remoteIPv4ToExclude: String?
+        var remoteIPv6ToExclude: String?
+        let candidateRemote = !resolvedRemote.isEmpty ? resolvedRemote : rawRemote
         let remoteAddress: String
-        if !rawRemote.isEmpty && (inet_pton(AF_INET, rawRemote, &v4Probe) == 1 || inet_pton(AF_INET6, rawRemote, &v6Probe) == 1) {
-            remoteAddress = rawRemote
+        if !candidateRemote.isEmpty && inet_pton(AF_INET, candidateRemote, &v4Probe) == 1 {
+            remoteAddress = candidateRemote
+            remoteIPv4ToExclude = candidateRemote
+        } else if !candidateRemote.isEmpty && inet_pton(AF_INET6, candidateRemote, &v6Probe) == 1 {
+            remoteAddress = candidateRemote
+            remoteIPv6ToExclude = candidateRemote
         } else {
             remoteAddress = SuperRayConstants.proxyHost
         }
@@ -1274,14 +1566,51 @@ public final class SuperOpenVPNRuntimeController: @unchecked Sendable {
         let ipv4Addr = ((root["ipv4Address"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines)).flatMap { $0.isEmpty ? nil : $0 } ?? "10.8.0.2"
         let ipv4Mask = ((root["ipv4Mask"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines)).flatMap { $0.isEmpty ? nil : $0 } ?? "255.255.255.0"
         let gateway = ((root["gateway"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines)) ?? ""
+        let redirectGateway = (root["redirectGateway"] as? Bool) ?? true
 
         let v4 = NEIPv4Settings(addresses: [ipv4Addr], subnetMasks: [ipv4Mask])
-        let defRoute = NEIPv4Route.default()
-        if !gateway.isEmpty, inet_pton(AF_INET, gateway, &v4Probe) == 1 {
-            defRoute.gatewayAddress = gateway
+        var includedV4: [NEIPv4Route] = []
+        if let rawRoutes = root["routes"] as? [[String: Any]] {
+            for r in rawRoutes {
+                let netStr = ((r["network"] as? String) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+                let maskStr = ((r["netmask"] as? String) ?? "255.255.255.255").trimmingCharacters(in: .whitespacesAndNewlines)
+                let gwStr = ((r["gateway"] as? String) ?? gateway).trimmingCharacters(in: .whitespacesAndNewlines)
+                guard !netStr.isEmpty, inet_pton(AF_INET, netStr, &v4Probe) == 1, inet_pton(AF_INET, maskStr, &v4Probe) == 1 else {
+                    continue
+                }
+                let route = NEIPv4Route(destinationAddress: netStr, subnetMask: maskStr)
+                if !gwStr.isEmpty, inet_pton(AF_INET, gwStr, &v4Probe) == 1 {
+                    route.gatewayAddress = gwStr
+                }
+                includedV4.append(route)
+            }
         }
-        v4.includedRoutes = [defRoute]
+        if redirectGateway || includedV4.isEmpty {
+            let defRoute = NEIPv4Route.default()
+            if !gateway.isEmpty, inet_pton(AF_INET, gateway, &v4Probe) == 1 {
+                defRoute.gatewayAddress = gateway
+            }
+            includedV4.insert(defRoute, at: 0)
+        }
+        v4.includedRoutes = includedV4
+        if let excludeV4 = remoteIPv4ToExclude {
+            v4.excludedRoutes = [NEIPv4Route(destinationAddress: excludeV4, subnetMask: "255.255.255.255")]
+        }
         settings.ipv4Settings = v4
+
+        if let v6Addr = (root["ipv6Address"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines),
+           !v6Addr.isEmpty,
+           inet_pton(AF_INET6, v6Addr, &v6Probe) == 1 {
+            let v6Prefix = max(1, min(128, (root["ipv6PrefixLength"] as? NSNumber)?.intValue ?? 64))
+            let v6 = NEIPv6Settings(addresses: [v6Addr], networkPrefixLengths: [NSNumber(value: v6Prefix)])
+            if redirectGateway {
+                v6.includedRoutes = [NEIPv6Route.default()]
+            }
+            if let excludeV6 = remoteIPv6ToExclude {
+                v6.excludedRoutes = [NEIPv6Route(destinationAddress: excludeV6, networkPrefixLength: 128)]
+            }
+            settings.ipv6Settings = v6
+        }
 
         let pushedDNS = ((root["dnsServers"] as? [String]) ?? [])
             .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }

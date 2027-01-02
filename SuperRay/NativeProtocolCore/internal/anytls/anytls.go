@@ -139,24 +139,29 @@ func (ps *paddingScheme) pickSizes(pktIdx uint32) []int {
 }
 
 type Config struct {
-	Type           string            `json:"type"`
-	Tag            string            `json:"tag"`
-	Server         string            `json:"server"`
-	ServerPort     int               `json:"server_port"`
-	Password       string            `json:"password"`
-	MinIdleSession int               `json:"min_idle_session"`
-	TLS            common.TLSOptions `json:"tls"`
+	Type                     string            `json:"type"`
+	Tag                      string            `json:"tag"`
+	Server                   string            `json:"server"`
+	ServerPort               int               `json:"server_port"`
+	Password                 string            `json:"password"`
+	MinIdleSession           int               `json:"min_idle_session"`
+	IdleSessionCheckInterval string            `json:"idle_session_check_interval"`
+	IdleSessionTimeout       string            `json:"idle_session_timeout"`
+	PaddingScheme            []string          `json:"padding_scheme"`
+	TLS                      common.TLSOptions `json:"tls"`
 }
 
 type Outbound struct {
-	cfg        Config
-	pwHash     [32]byte
-	schemePtr  atomic.Pointer[paddingScheme]
-	poolMu     sync.Mutex
-	sessions   []*session
-	closed     bool
-	closeOnce  sync.Once
-	closedChan chan struct{}
+	cfg           Config
+	pwHash        [32]byte
+	checkInterval time.Duration
+	idleTimeout   time.Duration
+	schemePtr     atomic.Pointer[paddingScheme]
+	poolMu        sync.Mutex
+	sessions      []*session
+	closed        bool
+	closeOnce     sync.Once
+	closedChan    chan struct{}
 }
 
 func New(cfg Config) (*Outbound, error) {
@@ -167,13 +172,48 @@ func New(cfg Config) (*Outbound, error) {
 	if cfg.ServerPort <= 0 || cfg.ServerPort > 65535 {
 		cfg.ServerPort = 443
 	}
-	o := &Outbound{
-		cfg:        cfg,
-		pwHash:     sha256.Sum256([]byte(cfg.Password)),
-		closedChan: make(chan struct{}),
-	}
-	o.schemePtr.Store(parsePaddingScheme(defaultPaddingSchemeText))
+	checkInt := 30 * time.Second
 	if cfg.MinIdleSession > 0 {
+		checkInt = 15 * time.Second
+	}
+	if rawInt := strings.TrimSpace(cfg.IdleSessionCheckInterval); rawInt != "" {
+		d, err := time.ParseDuration(rawInt)
+		if err != nil || d <= 0 {
+			return nil, fmt.Errorf("anytls: invalid idle_session_check_interval %q", cfg.IdleSessionCheckInterval)
+		}
+		checkInt = d
+	}
+	var idleTo time.Duration
+	if rawTo := strings.TrimSpace(cfg.IdleSessionTimeout); rawTo != "" {
+		d, err := time.ParseDuration(rawTo)
+		if err != nil || d < 0 {
+			return nil, fmt.Errorf("anytls: invalid idle_session_timeout %q", cfg.IdleSessionTimeout)
+		}
+		idleTo = d
+	}
+
+	schemeText := defaultPaddingSchemeText
+	if len(cfg.PaddingScheme) > 0 {
+		var cleanLines []string
+		for _, l := range cfg.PaddingScheme {
+			if t := strings.TrimSpace(l); t != "" {
+				cleanLines = append(cleanLines, t)
+			}
+		}
+		if len(cleanLines) > 0 {
+			schemeText = strings.Join(cleanLines, "\n")
+		}
+	}
+
+	o := &Outbound{
+		cfg:           cfg,
+		pwHash:        sha256.Sum256([]byte(cfg.Password)),
+		checkInterval: checkInt,
+		idleTimeout:   idleTo,
+		closedChan:    make(chan struct{}),
+	}
+	o.schemePtr.Store(parsePaddingScheme(schemeText))
+	if cfg.MinIdleSession > 0 || idleTo > 0 {
 		go o.idleSessionKeeper()
 	}
 	return o, nil
@@ -184,7 +224,7 @@ func (o *Outbound) Tag() string {
 }
 
 func (o *Outbound) idleSessionKeeper() {
-	ticker := time.NewTicker(15 * time.Second)
+	ticker := time.NewTicker(o.checkInterval)
 	defer ticker.Stop()
 	o.ensureIdlePool()
 	for {
@@ -199,9 +239,9 @@ func (o *Outbound) idleSessionKeeper() {
 
 func (o *Outbound) ensureIdlePool() {
 	target := o.cfg.MinIdleSession
-	if target <= 0 {
-		return
-	}
+	nowNano := time.Now().UnixNano()
+	var toClose []*session
+
 	o.poolMu.Lock()
 	if o.closed {
 		o.poolMu.Unlock()
@@ -210,15 +250,24 @@ func (o *Outbound) ensureIdlePool() {
 	idleCount := 0
 	alive := o.sessions[:0]
 	for _, s := range o.sessions {
-		if !s.isClosed() {
-			alive = append(alive, s)
-			if s.activeStreamCount() == 0 {
-				idleCount++
-			}
+		if s.isClosed() {
+			continue
 		}
+		if s.activeStreamCount() == 0 {
+			if o.idleTimeout > 0 && idleCount >= target && time.Duration(nowNano-s.lastActiveNano.Load()) >= o.idleTimeout {
+				toClose = append(toClose, s)
+				continue
+			}
+			idleCount++
+		}
+		alive = append(alive, s)
 	}
 	o.sessions = alive
 	o.poolMu.Unlock()
+
+	for _, stale := range toClose {
+		stale.closeWithErr(errors.New("idle session timeout"))
+	}
 
 	for i := idleCount; i < target; i++ {
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
@@ -227,6 +276,10 @@ func (o *Outbound) ensureIdlePool() {
 		if err != nil {
 			return
 		}
+		// Pre-warmed idle session has no immediate stream; flush cmdSettings (Packet 1) right away
+		// so server registers v=2 settings and keepalive heartbeats function immediately!
+		_ = s.flushInitialBufferIfNeeded()
+
 		o.poolMu.Lock()
 		if o.closed {
 			o.poolMu.Unlock()
@@ -239,19 +292,20 @@ func (o *Outbound) ensureIdlePool() {
 }
 
 type session struct {
-	owner        *Outbound
-	conn         net.Conn
-	writeMu      sync.Mutex
-	pktCounter   atomic.Uint32
-	buffering    bool
-	initBuf      bytes.Buffer
-	peerVersion  atomic.Uint32
-	nextStreamID atomic.Uint32
-	streamsMu    sync.RWMutex
-	streams      map[uint32]*anyStream
-	closedFlag   atomic.Bool
-	closeOnce    sync.Once
-	closedCh     chan struct{}
+	owner          *Outbound
+	conn           net.Conn
+	writeMu        sync.Mutex
+	pktCounter     atomic.Uint32
+	buffering      bool
+	initBuf        bytes.Buffer
+	peerVersion    atomic.Uint32
+	nextStreamID   atomic.Uint32
+	lastActiveNano atomic.Int64
+	streamsMu      sync.RWMutex
+	streams        map[uint32]*anyStream
+	closedFlag     atomic.Bool
+	closeOnce      sync.Once
+	closedCh       chan struct{}
 }
 
 func (o *Outbound) acquireSession(ctx context.Context) (*session, error) {
@@ -330,6 +384,7 @@ func (o *Outbound) dialNewSession(ctx context.Context) (*session, error) {
 		streams:   make(map[uint32]*anyStream),
 		closedCh:  make(chan struct{}),
 	}
+	s.lastActiveNano.Store(time.Now().UnixNano())
 	s.pktCounter.Store(0) // Packet 0 was authPkt; next write batch becomes Packet 1
 
 	// Queue cmdSettings into initial buffer so it coalesces with first stream's cmdSYN + cmdPSH in Packet 1!
@@ -480,6 +535,17 @@ func (s *session) writeRawBytes(frame []byte) error {
 	return nil
 }
 
+func (s *session) flushInitialBufferIfNeeded() error {
+	s.writeMu.Lock()
+	if !s.buffering {
+		s.writeMu.Unlock()
+		return nil
+	}
+	s.buffering = false
+	s.writeMu.Unlock()
+	return s.writeRawBytes(nil)
+}
+
 func (s *session) keepaliveLoop() {
 	ticker := time.NewTicker(30 * time.Second)
 	defer ticker.Stop()
@@ -488,14 +554,10 @@ func (s *session) keepaliveLoop() {
 		case <-s.closedCh:
 			return
 		case <-ticker.C:
-			s.writeMu.Lock()
-			stillBuffering := s.buffering
-			s.writeMu.Unlock()
-			if !stillBuffering {
-				if err := s.writeControlFrame(cmdHeartRequest, 0, nil); err != nil {
-					s.closeWithErr(err)
-					return
-				}
+			_ = s.flushInitialBufferIfNeeded()
+			if err := s.writeControlFrame(cmdHeartRequest, 0, nil); err != nil {
+				s.closeWithErr(err)
+				return
 			}
 		}
 	}
@@ -582,6 +644,7 @@ func (s *session) removeStream(sid uint32) *anyStream {
 	st := s.streams[sid]
 	delete(s.streams, sid)
 	s.streamsMu.Unlock()
+	s.lastActiveNano.Store(time.Now().UnixNano())
 	return st
 }
 
@@ -618,15 +681,25 @@ func (s *session) openStream(ctx context.Context, dst common.TargetAddr) (net.Co
 	}
 	s.streams[sid] = st
 	s.streamsMu.Unlock()
+	s.lastActiveNano.Store(time.Now().UnixNano())
 
 	// Atomically bundle cmdSYN + initial destination address cmdPSH (and buffered cmdSettings on first stream) in one flush!
 	s.writeMu.Lock()
-	s.initBuf.Write(encodeFrame(cmdSYN, sid, nil))
-	s.buffering = false
-	s.writeMu.Unlock()
-	if _, err := s.writeDataFrames(sid, addrBytes); err != nil {
-		s.removeStream(sid)
-		return nil, err
+	if s.buffering {
+		s.initBuf.Write(encodeFrame(cmdSYN, sid, nil))
+		s.buffering = false
+		s.writeMu.Unlock()
+		if _, err := s.writeDataFrames(sid, addrBytes); err != nil {
+			s.removeStream(sid)
+			return nil, err
+		}
+	} else {
+		s.writeMu.Unlock()
+		synPlusAddr := append(encodeFrame(cmdSYN, sid, nil), encodeFrame(cmdPSH, sid, addrBytes)...)
+		if err := s.writeRawBytes(synPlusAddr); err != nil {
+			s.removeStream(sid)
+			return nil, err
+		}
 	}
 
 	// If peer already negotiated AnyTLS v2+, wait briefly for SYNACK if server fails early
@@ -810,137 +883,18 @@ func (o *Outbound) DialTCP(ctx context.Context, dst common.TargetAddr) (net.Conn
 }
 
 // Official AnyTLS v2 UDP-over-TCP (`sp.v2.udp-over-tcp.arpa` / `sing-uot` v2 protocol):
-// Request header sent as target of stream: destination = `sp.v2.udp-over-tcp.arpa:0`,
-// followed by UoT v2 request `[isConnect=0 (1B)]` and packets `[ATYP_UOT | Host/IP | Port(2B BE) | Len(2B BE) | Payload]`.
+// Request header sent on stream to `sp.v2.udp-over-tcp.arpa:0`:
+// `[IsConnect=0 (1B) | Destination=0.0.0.0:0 in RFC 1928 SOCKS5 format (7B)]` (8 bytes total),
+// followed by UoT v2 packets `[ATYP_UOT | Host/IP | Port(2B BE) | Len(2B BE) | Payload]`.
 func (o *Outbound) DialUDP(ctx context.Context) (common.UDPSession, error) {
 	st, err := o.DialTCP(ctx, common.TargetAddr{
-		Host: "sp.v2.udp-over-tcp.arpa",
+		Host: common.UoTV2MagicHost,
 		Port: 0,
 	})
 	if err != nil {
 		return nil, err
 	}
-	// Write UoT v2 non-connect multiplex request byte (isConnect = 0)
-	if _, err := st.Write([]byte{0x00}); err != nil {
-		_ = st.Close()
-		return nil, err
-	}
-	return &anytlsUoTSession{conn: st}, nil
-}
-
-type anytlsUoTSession struct {
-	conn    net.Conn
-	writeMu sync.Mutex
-	readMu  sync.Mutex
-}
-
-// sing-uot AddrParser address types: 0x00 = IPv4, 0x01 = IPv6, 0x02 = Domain
-func encodeUoTAddr(a common.TargetAddr) ([]byte, error) {
-	ip := a.IP
-	if ip == nil && a.Host != "" {
-		ip = net.ParseIP(a.Host)
-	}
-	if ip != nil {
-		if ip4 := ip.To4(); ip4 != nil {
-			b := make([]byte, 1+4+2)
-			b[0] = 0x00
-			copy(b[1:5], ip4)
-			binary.BigEndian.PutUint16(b[5:7], a.Port)
-			return b, nil
-		}
-		if ip6 := ip.To16(); ip6 != nil {
-			b := make([]byte, 1+16+2)
-			b[0] = 0x01
-			copy(b[1:17], ip6)
-			binary.BigEndian.PutUint16(b[17:19], a.Port)
-			return b, nil
-		}
-	}
-	if len(a.Host) == 0 || len(a.Host) > 255 {
-		return nil, fmt.Errorf("anytls uot: invalid domain %q", a.Host)
-	}
-	b := make([]byte, 1+1+len(a.Host)+2)
-	b[0] = 0x02
-	b[1] = byte(len(a.Host))
-	copy(b[2:2+len(a.Host)], a.Host)
-	binary.BigEndian.PutUint16(b[2+len(a.Host):], a.Port)
-	return b, nil
-}
-
-func decodeUoTAddr(r io.Reader) (common.TargetAddr, error) {
-	var atyp [1]byte
-	if _, err := io.ReadFull(r, atyp[:]); err != nil {
-		return common.TargetAddr{}, err
-	}
-	switch atyp[0] {
-	case 0x00: // IPv4
-		var b [6]byte
-		if _, err := io.ReadFull(r, b[:]); err != nil {
-			return common.TargetAddr{}, err
-		}
-		ip := net.IP(append([]byte(nil), b[0:4]...))
-		return common.TargetAddr{Host: ip.String(), IP: ip, Port: binary.BigEndian.Uint16(b[4:6])}, nil
-	case 0x01: // IPv6
-		var b [18]byte
-		if _, err := io.ReadFull(r, b[:]); err != nil {
-			return common.TargetAddr{}, err
-		}
-		ip := net.IP(append([]byte(nil), b[0:16]...))
-		return common.TargetAddr{Host: ip.String(), IP: ip, Port: binary.BigEndian.Uint16(b[16:18])}, nil
-	case 0x02: // Domain
-		var lb [1]byte
-		if _, err := io.ReadFull(r, lb[:]); err != nil {
-			return common.TargetAddr{}, err
-		}
-		n := int(lb[0])
-		b := make([]byte, n+2)
-		if _, err := io.ReadFull(r, b); err != nil {
-			return common.TargetAddr{}, err
-		}
-		h := string(b[:n])
-		return common.TargetAddr{Host: h, IP: net.ParseIP(h), Port: binary.BigEndian.Uint16(b[n : n+2])}, nil
-	default:
-		return common.TargetAddr{}, fmt.Errorf("anytls uot: unknown atyp 0x%02x", atyp[0])
-	}
-}
-
-func (u *anytlsUoTSession) WriteTo(payload []byte, dst common.TargetAddr) error {
-	ab, err := encodeUoTAddr(dst)
-	if err != nil {
-		return err
-	}
-	frame := make([]byte, len(ab)+2+len(payload))
-	copy(frame, ab)
-	binary.BigEndian.PutUint16(frame[len(ab):len(ab)+2], uint16(len(payload)))
-	copy(frame[len(ab)+2:], payload)
-
-	u.writeMu.Lock()
-	defer u.writeMu.Unlock()
-	_, err = u.conn.Write(frame)
-	return err
-}
-
-func (u *anytlsUoTSession) ReadFrom() ([]byte, common.TargetAddr, error) {
-	u.readMu.Lock()
-	defer u.readMu.Unlock()
-
-	src, err := decodeUoTAddr(u.conn)
-	if err != nil {
-		return nil, common.TargetAddr{}, err
-	}
-	var lb [2]byte
-	if _, err := io.ReadFull(u.conn, lb[:]); err != nil {
-		return nil, common.TargetAddr{}, err
-	}
-	data := make([]byte, int(binary.BigEndian.Uint16(lb[:])))
-	if _, err := io.ReadFull(u.conn, data); err != nil {
-		return nil, common.TargetAddr{}, err
-	}
-	return data, src, nil
-}
-
-func (u *anytlsUoTSession) Close() error {
-	return u.conn.Close()
+	return common.NewUoTV2Session(st)
 }
 
 func (o *Outbound) Close() error {

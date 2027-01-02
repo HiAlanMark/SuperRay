@@ -113,7 +113,7 @@ public final class VPNController {
             port: 0,
             transport: "DIRECT",
             security: "NONE",
-            jsonText: #"{"protocol":"freedom","tag":"proxy","settings":{}}"#,
+            jsonText: #"{"protocol":"freedom","tag":"proxy","settings":{"firewall":[{"action":"allow"}]}}"#,
             groupName: "系统守护"
         )
     }

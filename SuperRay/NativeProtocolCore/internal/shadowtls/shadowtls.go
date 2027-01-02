@@ -8,6 +8,7 @@ import (
 	"crypto/sha1"
 	"crypto/sha256"
 	"crypto/tls"
+	"encoding"
 	"encoding/binary"
 	"errors"
 	"fmt"
@@ -83,27 +84,51 @@ func (o *Outbound) DialTCP(ctx context.Context, _ common.TargetAddr) (net.Conn, 
 	}
 }
 
-func (o *Outbound) performHandshakeOverTap(ctx context.Context, tap net.Conn, sni string, forceTLS13 bool) error {
+func (o *Outbound) performHandshakeOverTap(ctx context.Context, tap net.Conn, sni string, maxTLS12 bool) error {
 	isIP := net.ParseIP(sni) != nil
+	omitWireSNI := o.cfg.TLS.DisableSNI || isIP || sni == ""
+
 	if o.cfg.TLS.UTLS != nil && o.cfg.TLS.UTLS.Enabled && strings.TrimSpace(o.cfg.TLS.UTLS.Fingerprint) != "" {
 		uCfg := &utls.Config{
-			InsecureSkipVerify: o.cfg.TLS.Insecure || isIP,
+			InsecureSkipVerify: o.cfg.TLS.Insecure || omitWireSNI,
 		}
-		if !isIP {
+		if !omitWireSNI {
 			uCfg.ServerName = sni
 		} else if !o.cfg.TLS.Insecure && sni != "" {
 			uCfg.VerifyPeerCertificate = common.BuildPeerCertVerifier(sni)
 		}
-		if forceTLS13 {
-			uCfg.MinVersion = utls.VersionTLS13
+		if maxTLS12 {
+			uCfg.MaxVersion = utls.VersionTLS12
 		}
 		if len(o.cfg.TLS.ALPN) > 0 {
 			uCfg.NextProtos = o.cfg.TLS.ALPN
 		}
 		uConn := utls.UClient(tap, uCfg, common.ResolveClientHelloID(o.cfg.TLS.UTLS.Fingerprint))
-		if isIP {
+		if omitWireSNI || len(o.cfg.TLS.ALPN) > 0 || maxTLS12 {
 			if err := uConn.BuildHandshakeState(); err == nil {
-				common.RemoveUTLSSNIExtension(uConn)
+				if omitWireSNI {
+					common.RemoveUTLSSNIExtension(uConn)
+				}
+				if len(o.cfg.TLS.ALPN) > 0 {
+					for _, ext := range uConn.Extensions {
+						if alpnExt, ok := ext.(*utls.ALPNExtension); ok {
+							alpnExt.AlpnProtocols = o.cfg.TLS.ALPN
+						}
+					}
+				}
+				if maxTLS12 {
+					filtered := uConn.Extensions[:0]
+					for _, ext := range uConn.Extensions {
+						if sv, ok := ext.(*utls.SupportedVersionsExtension); ok {
+							sv.Versions = []uint16{utls.VersionTLS12}
+						}
+						if _, isPSK := ext.(*utls.UtlsPreSharedKeyExtension); isPSK {
+							continue
+						}
+						filtered = append(filtered, ext)
+					}
+					uConn.Extensions = filtered
+				}
 				_ = uConn.MarshalClientHello()
 			}
 		}
@@ -111,12 +136,16 @@ func (o *Outbound) performHandshakeOverTap(ctx context.Context, tap net.Conn, sn
 	}
 
 	tCfg := &tls.Config{
-		ServerName:         sni,
-		InsecureSkipVerify: o.cfg.TLS.Insecure,
+		InsecureSkipVerify: o.cfg.TLS.Insecure || (o.cfg.TLS.DisableSNI && sni != ""),
+		MinVersion:         tls.VersionTLS12,
 	}
-	if forceTLS13 {
-		tCfg.MinVersion = tls.VersionTLS13
-		tCfg.MaxVersion = tls.VersionTLS13
+	if !o.cfg.TLS.DisableSNI {
+		tCfg.ServerName = sni
+	} else if !o.cfg.TLS.Insecure && sni != "" {
+		tCfg.VerifyPeerCertificate = common.BuildPeerCertVerifier(sni)
+	}
+	if maxTLS12 {
+		tCfg.MaxVersion = tls.VersionTLS12
 	}
 	if len(o.cfg.TLS.ALPN) > 0 {
 		tCfg.NextProtos = o.cfg.TLS.ALPN
@@ -126,9 +155,9 @@ func (o *Outbound) performHandshakeOverTap(ctx context.Context, tap net.Conn, sn
 }
 
 func (o *Outbound) handshakeV1(ctx context.Context, rawConn net.Conn, sni string) (net.Conn, error) {
-	// ShadowTLS v1 performs a genuine TLS handshake to the camouflage server, then drops TLS framing and sends raw bytes.
+	// Per official ihciah/shadow-tls v1 spec, v1 servers inspect plaintext ChangeCipherSpec/Finished framing and require TLS 1.2.
 	tap := &passthroughTapConn{Conn: rawConn}
-	if err := o.performHandshakeOverTap(ctx, tap, sni, false); err != nil {
+	if err := o.performHandshakeOverTap(ctx, tap, sni, true); err != nil {
 		_ = rawConn.Close()
 		return nil, err
 	}
@@ -136,7 +165,8 @@ func (o *Outbound) handshakeV1(ctx context.Context, rawConn net.Conn, sni string
 }
 
 func (o *Outbound) handshakeV2(ctx context.Context, rawConn net.Conn, sni string) (net.Conn, error) {
-	// ShadowTLS v2 hashes all TLS records exchanged during handshake and prepends 8-byte HMAC-SHA1 to the first data frame.
+	// Per official ihciah/shadow-tls v2 spec (`HashedReadStream`), the 8-byte HMAC-SHA1 tag is computed
+	// strictly over all TLS handshake bytes sent by the server (NEVER including the client's first payload `p`).
 	mac := hmac.New(sha1.New, []byte(o.cfg.Password))
 	tap := &v2TapConn{Conn: rawConn, mac: mac}
 	if err := o.performHandshakeOverTap(ctx, tap, sni, false); err != nil {
@@ -145,21 +175,39 @@ func (o *Outbound) handshakeV2(ctx context.Context, rawConn net.Conn, sni string
 	}
 	return &v2DataConn{
 		Conn: rawConn,
-		rx:   &tap.leftover,
+		rx:   &tap.rxRecordBuf,
 		mac:  mac,
 	}, nil
 }
 
 type passthroughTapConn struct {
 	net.Conn
-	leftover bytes.Buffer
+	rxRecordBuf bytes.Buffer
+}
+
+func (t *passthroughTapConn) Read(p []byte) (int, error) {
+	if t.rxRecordBuf.Len() > 0 {
+		return t.rxRecordBuf.Read(p)
+	}
+	var hdr [5]byte
+	if _, err := io.ReadFull(t.Conn, hdr[:]); err != nil {
+		return 0, err
+	}
+	recLen := int(binary.BigEndian.Uint16(hdr[3:5]))
+	body := make([]byte, recLen)
+	if _, err := io.ReadFull(t.Conn, body); err != nil {
+		return 0, err
+	}
+	t.rxRecordBuf.Write(hdr[:])
+	t.rxRecordBuf.Write(body)
+	return t.rxRecordBuf.Read(p)
 }
 
 func (t *passthroughTapConn) unwrap() net.Conn {
-	if t.leftover.Len() == 0 {
+	if t.rxRecordBuf.Len() == 0 {
 		return t.Conn
 	}
-	return &prefixedConn{Conn: t.Conn, pre: t.leftover.Bytes()}
+	return &prefixedConn{Conn: t.Conn, pre: append([]byte(nil), t.rxRecordBuf.Bytes()...)}
 }
 
 type prefixedConn struct {
@@ -178,16 +226,28 @@ func (p *prefixedConn) Read(b []byte) (int, error) {
 
 type v2TapConn struct {
 	net.Conn
-	mac      hash.Hash
-	leftover bytes.Buffer
+	mac         hash.Hash
+	rxRecordBuf bytes.Buffer
 }
 
 func (t *v2TapConn) Read(p []byte) (int, error) {
-	n, err := t.Conn.Read(p)
-	if n > 0 {
-		t.mac.Write(p[:n])
+	if t.rxRecordBuf.Len() > 0 {
+		return t.rxRecordBuf.Read(p)
 	}
-	return n, err
+	var hdr [5]byte
+	if _, err := io.ReadFull(t.Conn, hdr[:]); err != nil {
+		return 0, err
+	}
+	recLen := int(binary.BigEndian.Uint16(hdr[3:5]))
+	body := make([]byte, recLen)
+	if _, err := io.ReadFull(t.Conn, body); err != nil {
+		return 0, err
+	}
+	t.mac.Write(hdr[:])
+	t.mac.Write(body)
+	t.rxRecordBuf.Write(hdr[:])
+	t.rxRecordBuf.Write(body)
+	return t.rxRecordBuf.Read(p)
 }
 
 func (t *v2TapConn) Write(p []byte) (int, error) {
@@ -207,19 +267,28 @@ func (c *v2DataConn) Write(p []byte) (int, error) {
 	defer c.writeMu.Unlock()
 	if !c.tagged {
 		c.tagged = true
-		c.mac.Write(p)
 		sum := c.mac.Sum(nil)[:8]
-		frame := make([]byte, 5+8+len(p))
+		const maxFirstChunk = 16384 - 8
+		first := p
+		rest := []byte(nil)
+		if len(first) > maxFirstChunk {
+			first = p[:maxFirstChunk]
+			rest = p[maxFirstChunk:]
+		}
+		frame := make([]byte, 5+8+len(first))
 		frame[0] = 0x17
 		frame[1] = 0x03
 		frame[2] = 0x03
-		binary.BigEndian.PutUint16(frame[3:5], uint16(8+len(p)))
+		binary.BigEndian.PutUint16(frame[3:5], uint16(8+len(first)))
 		copy(frame[5:13], sum)
-		copy(frame[13:], p)
+		copy(frame[13:], first)
 		if _, err := c.Conn.Write(frame); err != nil {
 			return 0, err
 		}
-		return len(p), nil
+		if len(rest) == 0 {
+			return len(p), nil
+		}
+		p = rest
 	}
 	const maxRec = 16384
 	sent := 0
@@ -279,12 +348,13 @@ func (o *Outbound) handshakeV3(ctx context.Context, rawConn net.Conn, sni string
 	}
 
 	isIP := net.ParseIP(sni) != nil
+	omitWireSNI := o.cfg.TLS.DisableSNI || isIP || sni == ""
 	uCfg := &utls.Config{
-		InsecureSkipVerify: o.cfg.TLS.Insecure || isIP,
+		InsecureSkipVerify: o.cfg.TLS.Insecure || omitWireSNI,
 		MinVersion:         utls.VersionTLS13,
 		MaxVersion:         utls.VersionTLS13,
 	}
-	if !isIP {
+	if !omitWireSNI {
 		uCfg.ServerName = sni
 	} else if !o.cfg.TLS.Insecure && sni != "" {
 		uCfg.VerifyPeerCertificate = common.BuildPeerCertVerifier(sni)
@@ -298,8 +368,15 @@ func (o *Outbound) handshakeV3(ctx context.Context, rawConn net.Conn, sni string
 		_ = rawConn.Close()
 		return nil, fmt.Errorf("shadowtls v3 build client hello: %w", err)
 	}
-	if isIP {
+	if omitWireSNI {
 		common.RemoveUTLSSNIExtension(uConn)
+	}
+	if len(o.cfg.TLS.ALPN) > 0 {
+		for _, ext := range uConn.Extensions {
+			if alpnExt, ok := ext.(*utls.ALPNExtension); ok {
+				alpnExt.AlpnProtocols = o.cfg.TLS.ALPN
+			}
+		}
 	}
 
 	// Construct 32-byte ClientHello SessionId: [28 random bytes || 4 zero bytes], marshal, sign ClientHello body with HMAC-SHA1(password), then re-marshal!
@@ -346,57 +423,74 @@ func (o *Outbound) handshakeV3(ctx context.Context, rawConn net.Conn, sni string
 	}, nil
 }
 
+// shadowHMAC implements an O(1)-memory cloneable RFC 2104 HMAC-SHA1 using stdlib `sha1.New()`'s
+// `encoding.BinaryMarshaler` (96-byte state snapshot), eliminating any history buffer or 64 KB handshake size limit.
 type shadowHMAC struct {
-	key []byte
-	buf []byte
-	h   hash.Hash
+	inner hash.Hash
+	opad  [64]byte
 }
 
 func newShadowHMAC(password, serverRandom []byte, suffix string) *shadowHMAC {
-	h := hmac.New(sha1.New, password)
-	var initBytes []byte
-	initBytes = append(initBytes, serverRandom...)
-	if suffix != "" {
-		initBytes = append(initBytes, []byte(suffix)...)
+	var keyBlock [64]byte
+	if len(password) > 64 {
+		sum := sha1.Sum(password)
+		copy(keyBlock[:], sum[:])
+	} else {
+		copy(keyBlock[:], password)
 	}
-	h.Write(initBytes)
+	var ipad [64]byte
+	var opad [64]byte
+	for i := 0; i < 64; i++ {
+		ipad[i] = keyBlock[i] ^ 0x36
+		opad[i] = keyBlock[i] ^ 0x5c
+	}
+	in := sha1.New()
+	in.Write(ipad[:])
+	in.Write(serverRandom)
+	if suffix != "" {
+		in.Write([]byte(suffix))
+	}
 	return &shadowHMAC{
-		key: append([]byte(nil), password...),
-		buf: initBytes,
-		h:   h,
+		inner: in,
+		opad:  opad,
 	}
 }
 
 func (s *shadowHMAC) update(b []byte) {
-	s.h.Write(b)
-	if s.buf != nil {
-		if len(s.buf)+len(b) <= 65536 {
-			s.buf = append(s.buf, b...)
-		} else {
-			s.buf = nil
-		}
-	}
+	s.inner.Write(b)
 }
 
-// peekDigest4 computes what digest4() would be if extra were appended, without mutating s.
-func (s *shadowHMAC) peekDigest4(extra []byte) ([4]byte, bool) {
-	if s.buf == nil {
-		return [4]byte{}, false
-	}
-	tmp := hmac.New(sha1.New, s.key)
-	tmp.Write(s.buf)
-	tmp.Write(extra)
-	var out [4]byte
-	copy(out[:], tmp.Sum(nil)[:4])
-	return out, true
-}
-
-// digest4 returns the current 4-byte HMAC-SHA1 prefix WITHOUT resetting the hash state!
-func (s *shadowHMAC) digest4() [4]byte {
-	sum := s.h.Sum(nil)
+func (s *shadowHMAC) computeOuter4(innerDigest []byte) [4]byte {
+	var outerInput [64 + 20]byte
+	copy(outerInput[:64], s.opad[:])
+	copy(outerInput[64:], innerDigest)
+	sum := sha1.Sum(outerInput[:])
 	var out [4]byte
 	copy(out[:], sum[:4])
 	return out
+}
+
+// peekDigest4 computes what digest4() would be if extra were appended, in O(1) state space without mutating s.
+func (s *shadowHMAC) peekDigest4(extra []byte) ([4]byte, bool) {
+	bm, ok := s.inner.(encoding.BinaryMarshaler)
+	if !ok {
+		return [4]byte{}, false
+	}
+	state, err := bm.MarshalBinary()
+	if err != nil {
+		return [4]byte{}, false
+	}
+	tmp := sha1.New()
+	if err := tmp.(encoding.BinaryUnmarshaler).UnmarshalBinary(state); err != nil {
+		return [4]byte{}, false
+	}
+	tmp.Write(extra)
+	return s.computeOuter4(tmp.Sum(nil)), true
+}
+
+// digest4 returns the current 4-byte HMAC-SHA1 prefix WITHOUT resetting or mutating the running hash state.
+func (s *shadowHMAC) digest4() [4]byte {
+	return s.computeOuter4(s.inner.Sum(nil))
 }
 
 func deriveV3XORKey(password, serverRandom []byte) [32]byte {
@@ -589,7 +683,6 @@ func (c *v3DataConn) Read(p []byte) (int, error) {
 		if gotTag != expTag {
 			return 0, fmt.Errorf("shadowtls v3: server application data HMAC mismatch (got=%x want=%x)", gotTag, expTag)
 		}
-		c.hmacS.buf = nil // lock history buffer once stream switched
 		c.hmacS.update(gotTag[:])
 		c.serverJoined = true
 		c.rxPlain.Write(encData)

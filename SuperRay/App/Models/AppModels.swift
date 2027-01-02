@@ -1718,22 +1718,30 @@ public enum SuperRayShareCodec {
                 strippedFront.lastTestError = nil
                 strippedFront.lastTestedAt = nil
                 result.append(strippedFront)
-            } else if node.engineKind == .xray,
-                      let data = node.jsonText.data(using: .utf8),
-                      let obj = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
-                      let stream = obj["streamSettings"] as? [String: Any],
-                      let sockopt = stream["sockopt"] as? [String: Any],
-                      let dp = sockopt["dialerProxy"] as? String,
-                      dp.hasPrefix("chain-hop-"),
-                      let hopID = UUID(uuidString: String(dp.dropFirst("chain-hop-".count))),
-                      let hopNode = allNodes.first(where: { $0.id == hopID }),
-                      seen.insert(hopNode.id).inserted {
-                var strippedHop = hopNode
-                strippedHop.jsonText = minifyJSONIfPossible(strippedHop.jsonText)
-                strippedHop.latencyMs = nil
-                strippedHop.lastTestError = nil
-                strippedHop.lastTestedAt = nil
-                result.append(strippedHop)
+            } else if node.engineKind == .xray {
+                var cursorNode: ServerNode? = node
+                for _ in 0..<4 {
+                    guard let cur = cursorNode,
+                          cur.engineKind == .xray,
+                          let obj = cur.extractedPrimaryOutboundDictionary(),
+                          let stream = obj["streamSettings"] as? [String: Any],
+                          let sockopt = stream["sockopt"] as? [String: Any],
+                          let dp = sockopt["dialerProxy"] as? String,
+                          dp.hasPrefix("chain-hop-"),
+                          let hopID = UUID(uuidString: String(dp.dropFirst("chain-hop-".count))),
+                          let hopNode = allNodes.first(where: { $0.id == hopID }) else {
+                        break
+                    }
+                    if seen.insert(hopNode.id).inserted {
+                        var strippedHop = hopNode
+                        strippedHop.jsonText = minifyJSONIfPossible(strippedHop.jsonText)
+                        strippedHop.latencyMs = nil
+                        strippedHop.lastTestError = nil
+                        strippedHop.lastTestedAt = nil
+                        result.append(strippedHop)
+                    }
+                    cursorNode = hopNode
+                }
             }
         }
         return result

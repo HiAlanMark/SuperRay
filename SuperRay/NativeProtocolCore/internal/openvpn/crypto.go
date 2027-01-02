@@ -15,6 +15,7 @@ import (
 	"fmt"
 	"hash"
 	"strings"
+	"sync"
 	"sync/atomic"
 
 	"golang.org/x/crypto/chacha20poly1305"
@@ -306,21 +307,25 @@ type DataChannelCrypto struct {
 	rxImplicitIV [12]byte
 
 	// Legacy CBC + HMAC fields (AES-256-CBC / AES-128-CBC)
-	txBlock      cipher.Block
-	rxBlock      cipher.Block
-	txHMACKey    []byte
-	rxHMACKey    []byte
-	digestFn     func() hash.Hash
-	digestSize   int
+	txBlock    cipher.Block
+	rxBlock    cipher.Block
+	txHMACKey  []byte
+	rxHMACKey  []byte
+	digestFn   func() hash.Hash
+	digestSize int
 
-	usePeerID    bool
-	peerID       uint32
-	keyID        uint8
-	compFraming  bool
-	txPacketID   atomic.Uint32
+	usePeerID  bool
+	peerID     uint32
+	keyID      uint8
+	compMode   string // "", "v1", "v1-swap", "v2"
+	txPacketID atomic.Uint32
+
+	replayMu     sync.Mutex
+	replayMaxPID uint32
+	replayBitmap uint64
 }
 
-func NewDataChannelCrypto(cipherName, digestName string, key2Block256 []byte, usePeerID bool, peerID uint32, keyID uint8, compFraming bool) (*DataChannelCrypto, error) {
+func NewDataChannelCrypto(cipherName, digestName string, key2Block256 []byte, usePeerID bool, peerID uint32, keyID uint8, compFraming bool, compMode ...string) (*DataChannelCrypto, error) {
 	if len(key2Block256) < 256 {
 		return nil, errors.New("OpenVPN data channel requires 256-byte derived key block")
 	}
@@ -332,11 +337,18 @@ func NewDataChannelCrypto(cipherName, digestName string, key2Block256 []byte, us
 	sCipher := key2Block256[128:192]
 	sHMAC := key2Block256[192:256]
 
+	resolvedComp := ""
+	if len(compMode) > 0 && compMode[0] != "" {
+		resolvedComp = compMode[0]
+	} else if compFraming {
+		resolvedComp = "v1"
+	}
+
 	dc := &DataChannelCrypto{
-		usePeerID:   usePeerID,
-		peerID:      peerID,
-		keyID:       keyID & 0x07,
-		compFraming: compFraming,
+		usePeerID: usePeerID,
+		peerID:    peerID,
+		keyID:     keyID & 0x07,
+		compMode:  resolvedComp,
 	}
 
 	upper := strings.ToUpper(strings.TrimSpace(cipherName))
@@ -414,13 +426,65 @@ func NewDataChannelCrypto(cipherName, digestName string, key2Block256 []byte, us
 	}
 }
 
+func (dc *DataChannelCrypto) checkAndAcceptReplayPID(pid uint32) bool {
+	if pid == 0 {
+		return false
+	}
+	dc.replayMu.Lock()
+	defer dc.replayMu.Unlock()
+	if dc.replayMaxPID == 0 {
+		dc.replayMaxPID = pid
+		dc.replayBitmap = 1
+		return true
+	}
+	if pid > dc.replayMaxPID {
+		shift := pid - dc.replayMaxPID
+		if shift >= 64 {
+			dc.replayBitmap = 1
+		} else {
+			dc.replayBitmap = (dc.replayBitmap << shift) | 1
+		}
+		dc.replayMaxPID = pid
+		return true
+	}
+	diff := dc.replayMaxPID - pid
+	if diff >= 64 {
+		return false
+	}
+	mask := uint64(1) << diff
+	if (dc.replayBitmap & mask) != 0 {
+		return false
+	}
+	dc.replayBitmap |= mask
+	return true
+}
+
 func (dc *DataChannelCrypto) EncryptDataPacket(ipPacket []byte) ([]byte, error) {
 	payload := ipPacket
-	if dc.compFraming {
-		// Prepend 0xFA ("no compression" stub byte) when server uses comp-lzo/compress framing
+	switch dc.compMode {
+	case "v1":
+		// COMP_ALG_STUB / LZO uncompressed: prepend 0xFA (`NO_COMPRESS_BYTE`)
 		payload = make([]byte, 1+len(ipPacket))
 		payload[0] = 0xfa
 		copy(payload[1:], ipPacket)
+	case "v1-swap":
+		// COMP_F_SWAP (`compress lz4` / `compress stub`): move original byte[0] to tail, set byte[0] = 0xFB (`NO_COMPRESS_BYTE_SWAP`)
+		if len(ipPacket) > 0 {
+			payload = make([]byte, 1+len(ipPacket))
+			payload[0] = 0xfb
+			copy(payload[1:len(ipPacket)], ipPacket[1:])
+			payload[len(ipPacket)] = ipPacket[0]
+		} else {
+			payload = []byte{0xfb}
+		}
+	case "v2":
+		// COMP_ALGV2 (`compress stub-v2` / `compress lz4-v2`): 0-byte prefix unless first byte is 0x50 (`COMP_ALGV2_INDICATOR_BYTE`)
+		if len(ipPacket) > 0 && ipPacket[0] == 0x50 {
+			payload = make([]byte, 2+len(ipPacket))
+			payload[0] = 0x50
+			payload[1] = 0x00 // COMP_ALGV2_UNCOMPRESSED_BYTE
+			copy(payload[2:], ipPacket)
+		}
 	}
 
 	pid := dc.txPacketID.Add(1)
@@ -506,13 +570,14 @@ func (dc *DataChannelCrypto) DecryptDataPacket(wire []byte) ([]byte, error) {
 	}
 
 	var plain []byte
+	var rxPID uint32
 	if dc.isAEAD {
 		tagLen := dc.rxAEAD.Overhead()
 		if len(wire) < hdrLen+4+tagLen {
 			return nil, errors.New("short OpenVPN AEAD packet")
 		}
 		ad := wire[:hdrLen+4]
-		pid := binary.BigEndian.Uint32(wire[hdrLen : hdrLen+4])
+		rxPID = binary.BigEndian.Uint32(wire[hdrLen : hdrLen+4])
 		tag := wire[hdrLen+4 : hdrLen+4+tagLen]
 		ct := wire[hdrLen+4+tagLen:]
 
@@ -523,10 +588,10 @@ func (dc *DataChannelCrypto) DecryptDataPacket(wire []byte) ([]byte, error) {
 
 		var nonce [12]byte
 		copy(nonce[:], dc.rxImplicitIV[:])
-		nonce[0] ^= byte(pid >> 24)
-		nonce[1] ^= byte(pid >> 16)
-		nonce[2] ^= byte(pid >> 8)
-		nonce[3] ^= byte(pid)
+		nonce[0] ^= byte(rxPID >> 24)
+		nonce[1] ^= byte(rxPID >> 16)
+		nonce[2] ^= byte(rxPID >> 8)
+		nonce[3] ^= byte(rxPID)
 
 		var err error
 		plain, err = dc.rxAEAD.Open(nil, nonce[:], goInput, ad)
@@ -557,20 +622,124 @@ func (dc *DataChannelCrypto) DecryptDataPacket(wire []byte) ([]byte, error) {
 		if pad <= 0 || pad > bs || pad > len(dec)-4 {
 			return nil, errors.New("invalid OpenVPN PKCS7 padding")
 		}
+		rxPID = binary.BigEndian.Uint32(dec[0:4])
 		plain = dec[4 : len(dec)-pad]
 	}
 
-	if dc.compFraming && len(plain) > 0 {
-		switch plain[0] {
-		case 0xfa, 0x66: // Uncompressed frame marker in lzo/lz4 framing
-			plain = plain[1:]
-		case 0xfb:
-			// Byte-swapped uncompressed byte in OpenVPN v2 compression framing
-			if len(plain) >= 2 {
-				plain[0] = plain[1]
-				plain = append([]byte{plain[1]}, plain[2:]...)
+	if !dc.checkAndAcceptReplayPID(rxPID) {
+		return nil, errors.New("OpenVPN replay packet rejected")
+	}
+
+	if len(plain) > 0 {
+		switch dc.compMode {
+		case "v1", "v1-swap":
+			hdrByte := plain[0]
+			switch hdrByte {
+			case 0xfa, 0x66: // NO_COMPRESS_BYTE / LZO uncompressed
+				plain = plain[1:]
+			case 0xfb: // NO_COMPRESS_BYTE_SWAP (`comp-lz4.c`: original byte[0] is at tail `plain[len-1]`)
+				if len(plain) == 1 {
+					plain = plain[:0]
+				} else {
+					unswapped := make([]byte, len(plain)-1)
+					unswapped[0] = plain[len(plain)-1]
+					copy(unswapped[1:], plain[1:len(plain)-1])
+					plain = unswapped
+				}
+			case 0x69: // LZ4_COMPRESS_BYTE (swap tail byte into index 0, then raw LZ4 block decompress)
+				if len(plain) < 2 {
+					return nil, errors.New("short OpenVPN LZ4 packet")
+				}
+				lz4Src := make([]byte, len(plain)-1)
+				lz4Src[0] = plain[len(plain)-1]
+				copy(lz4Src[1:], plain[1:len(plain)-1])
+				var err error
+				plain, err = DecompressLZ4Block(lz4Src, 65536)
+				if err != nil {
+					return nil, err
+				}
+			}
+		case "v2":
+			if plain[0] == 0x50 { // COMP_ALGV2_INDICATOR_BYTE
+				if len(plain) < 2 {
+					return nil, errors.New("short OpenVPN v2 comp header")
+				}
+				switch plain[1] {
+				case 0x00: // COMP_ALGV2_UNCOMPRESSED_BYTE
+					plain = plain[2:]
+				case 0x01: // COMP_ALGV2_LZ4_BYTE
+					var err error
+					plain, err = DecompressLZ4Block(plain[2:], 65536)
+					if err != nil {
+						return nil, err
+					}
+				default:
+					return nil, fmt.Errorf("unknown OpenVPN v2 comp sub-byte 0x%02x", plain[1])
+				}
 			}
 		}
 	}
 	return plain, nil
+}
+
+// DecompressLZ4Block is a clean-room 0-GPL implementation of the published Yann Collet LZ4 raw block format specification.
+func DecompressLZ4Block(src []byte, maxOut int) ([]byte, error) {
+	dst := make([]byte, 0, min(maxOut, max(256, len(src)*2)))
+	si := 0
+	for si < len(src) {
+		token := src[si]
+		si++
+		litLen := int(token >> 4)
+		if litLen == 15 {
+			for {
+				if si >= len(src) {
+					return nil, errors.New("lz4: truncated literal length")
+				}
+				b := src[si]
+				si++
+				litLen += int(b)
+				if b != 255 {
+					break
+				}
+			}
+		}
+		if si+litLen > len(src) || len(dst)+litLen > maxOut {
+			return nil, errors.New("lz4: literal overflow")
+		}
+		dst = append(dst, src[si:si+litLen]...)
+		si += litLen
+		if si == len(src) {
+			break // End of LZ4 block (last sequence has no match offset)
+		}
+		if si+2 > len(src) {
+			return nil, errors.New("lz4: truncated match offset")
+		}
+		offset := int(binary.LittleEndian.Uint16(src[si : si+2]))
+		si += 2
+		if offset <= 0 || offset > len(dst) {
+			return nil, errors.New("lz4: invalid match offset")
+		}
+		matchLen := int(token&0x0f) + 4
+		if (token & 0x0f) == 15 {
+			for {
+				if si >= len(src) {
+					return nil, errors.New("lz4: truncated match length")
+				}
+				b := src[si]
+				si++
+				matchLen += int(b)
+				if b != 255 {
+					break
+				}
+			}
+		}
+		if len(dst)+matchLen > maxOut {
+			return nil, errors.New("lz4: decompressed output exceeds maxOut")
+		}
+		matchPos := len(dst) - offset
+		for i := 0; i < matchLen; i++ {
+			dst = append(dst, dst[matchPos+i])
+		}
+	}
+	return dst, nil
 }

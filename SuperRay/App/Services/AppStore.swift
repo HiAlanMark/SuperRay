@@ -1557,32 +1557,81 @@ public final class AppStore {
     }
     #endif
 
-    /// Collects any referenced `chain-hop-<UUID>` outbounds so isolated Xray ping/validation configs resolve `dialerProxy`.
-    private func resolveChainHelperOutbounds(for rawJSON: String) -> [[String: Any]] {
+    /// Collects any referenced `chain-hop-<UUID>` outbounds (including `.rawFullConfig` Xray hops and ephemeral loopback bridges for `.extraCore` hops)
+    /// so isolated Xray ping/validation configs resolve `dialerProxy` end-to-end.
+    private func resolveChainHelperOutbounds(
+        for rawJSON: String,
+        ephemeralSidecarsOut: inout [Int32]
+    ) -> [[String: Any]] {
         var helpers: [[String: Any]] = []
         var visited = Set<UUID>()
-        var currentJSON = rawJSON
 
-        for _ in 0..<4 {
-            guard let data = currentJSON.data(using: .utf8),
-                  let obj = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
-                  let stream = obj["streamSettings"] as? [String: Any],
+        func extractDialerProxy(from jsonStr: String) -> String? {
+            guard let data = jsonStr.data(using: .utf8),
+                  let obj = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else {
+                return nil
+            }
+            let primary: [String: Any]
+            if let outs = obj["outbounds"] as? [[String: Any]] {
+                guard let firstProxy = outs.first(where: {
+                    let p = (($0["protocol"] as? String) ?? "").lowercased()
+                    return !p.isEmpty && p != "freedom" && p != "blackhole" && p != "dns"
+                }) else { return nil }
+                primary = firstProxy
+            } else {
+                primary = obj
+            }
+            let norm = LibXrayBridge.normalizeOutboundForXray26(primary)
+            guard let stream = norm["streamSettings"] as? [String: Any],
                   let sockopt = stream["sockopt"] as? [String: Any],
-                  let dp = sockopt["dialerProxy"] as? String,
+                  let dp = sockopt["dialerProxy"] as? String else {
+                return nil
+            }
+            return dp
+        }
+
+        var currentJSON = rawJSON
+        for _ in 0..<4 {
+            guard let dp = extractDialerProxy(from: currentJSON),
                   dp.hasPrefix("chain-hop-"),
                   let hopUUID = UUID(uuidString: String(dp.dropFirst("chain-hop-".count))),
                   visited.insert(hopUUID).inserted,
-                  let hopNode = nodes.first(where: { $0.id == hopUUID && $0.engineKind == .xray }),
-                  let hopData = hopNode.jsonText.data(using: .utf8),
-                  var hopObj = (try? JSONSerialization.jsonObject(with: hopData)) as? [String: Any] else {
+                  let hopNode = nodes.first(where: { $0.id == hopUUID }) else {
                 break
             }
-            hopObj["tag"] = dp
-            hopObj.removeValue(forKey: "name")
-            helpers.append(hopObj)
-            currentJSON = hopNode.jsonText
+
+            if hopNode.engineKind == .xray,
+               let rawHopObj = hopNode.extractedPrimaryOutboundDictionary() {
+                var hopObj = LibXrayBridge.normalizeOutboundForXray26(rawHopObj)
+                hopObj["tag"] = dp
+                hopObj.removeValue(forKey: "name")
+                helpers.append(hopObj)
+                currentJSON = hopNode.jsonText
+            } else if hopNode.engineKind == .extraCore,
+                      let spec = MultiEngineEnvelopeParser.decodeExtraCore(from: hopNode.jsonText),
+                      let ephPort = SuperExtraCoreBridge.allocateEphemeralLoopbackPort(),
+                      let sidecarJSON = try? spec.buildBridgeConfigJSON(listenPort: ephPort),
+                      let handle = SuperExtraCoreBridge.startEphemeralInstance(listenPort: ephPort, configJSON: sidecarJSON) {
+                ephemeralSidecarsOut.append(handle)
+                helpers.append([
+                    "tag": dp,
+                    "protocol": "socks",
+                    "settings": [
+                        "address": SuperRayConstants.proxyHost,
+                        "port": ephPort,
+                    ],
+                ])
+                break
+            } else {
+                break
+            }
         }
         return helpers
+    }
+
+    private func resolveChainHelperOutbounds(for rawJSON: String) -> [[String: Any]] {
+        var unused: [Int32] = []
+        return resolveChainHelperOutbounds(for: rawJSON, ephemeralSidecarsOut: &unused)
     }
 
     private func scheduleConnectedExitIPProbe() {
@@ -1788,11 +1837,20 @@ public final class AppStore {
                 let url = preferences.pingURL.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                     ? LatencyProbeService.defaultGoogleURLTestAddress
                     : preferences.pingURL.trimmingCharacters(in: .whitespacesAndNewlines)
+                var quickEphemeralSidecars: [Int32] = []
+                defer {
+                    if !quickEphemeralSidecars.isEmpty {
+                        SuperExtraCoreBridge.stopInstances(quickEphemeralSidecars)
+                    }
+                }
                 let configs: [(UUID, String)] = quickSlice.filter { $0.engineKind == .xray }.compactMap { item in
                     guard let cfg = LibXrayBridge.makeOfficialPingConfigJSON(
                         from: item.jsonText,
                         isFullConfig: false,
-                        supplementalOutbounds: resolveChainHelperOutbounds(for: item.jsonText)
+                        supplementalOutbounds: resolveChainHelperOutbounds(
+                            for: item.jsonText,
+                            ephemeralSidecarsOut: &quickEphemeralSidecars
+                        )
                     ) else {
                         return nil
                     }
@@ -2390,8 +2448,16 @@ public final class AppStore {
                var sockopt = stream["sockopt"] as? [String: Any],
                let dp = sockopt["dialerProxy"] as? String,
                dp.hasPrefix("chain-hop-") {
+                if let hopID = UUID(uuidString: String(dp.dropFirst("chain-hop-".count))),
+                   hopID == existingID || !nodes.contains(where: { $0.id == hopID }) {
+                    throw XrayCompilerError.invalidNodeJSON(tr("所选前置链式代理节点不存在或不能指向自身"))
+                }
                 sockopt.removeValue(forKey: "dialerProxy")
-                stream["sockopt"] = sockopt
+                if sockopt.isEmpty {
+                    stream.removeValue(forKey: "sockopt")
+                } else {
+                    stream["sockopt"] = sockopt
+                }
                 sanitizedOutbound["streamSettings"] = stream
             }
             let testWrapper: [String: Any] = [
@@ -2931,6 +2997,12 @@ public final class AppStore {
                 var officialBatchNodes: [(node: ServerNode, configJSON: String)] = []
                 var extraCoreNodes: [(node: ServerNode, spec: ExtraCoreNodeSpec)] = []
                 var tcpFallbackNodes: [(node: ServerNode, host: String, port: Int)] = []
+                var ephemeralPingSidecars: [Int32] = []
+                defer {
+                    if !ephemeralPingSidecars.isEmpty {
+                        SuperExtraCoreBridge.stopInstances(ephemeralPingSidecars)
+                    }
+                }
 
                 for item in testable {
                     if item.id == liveConnectedNodeID && (iosSystemUtunActive || (activeHttpPort ?? 0) > 0) {
@@ -2977,8 +3049,11 @@ public final class AppStore {
                                 }
                             } else if let fCfg = LibXrayBridge.makeOfficialPingConfigJSON(
                                 from: frontNode.jsonText,
-                                isFullConfig: false,
-                                supplementalOutbounds: self.resolveChainHelperOutbounds(for: frontNode.jsonText)
+                                isFullConfig: frontNode.kind == .rawFullConfig,
+                                supplementalOutbounds: self.resolveChainHelperOutbounds(
+                                    for: frontNode.jsonText,
+                                    ephemeralSidecarsOut: &ephemeralPingSidecars
+                                )
                             ) {
                                 officialBatchNodes.append((node: item, configJSON: fCfg))
                             } else {
@@ -3020,7 +3095,10 @@ public final class AppStore {
                         if let officialJSON = LibXrayBridge.makeOfficialPingConfigJSON(
                             from: item.jsonText,
                             isFullConfig: item.kind == .rawFullConfig,
-                            supplementalOutbounds: self.resolveChainHelperOutbounds(for: item.jsonText)
+                            supplementalOutbounds: self.resolveChainHelperOutbounds(
+                                for: item.jsonText,
+                                ephemeralSidecarsOut: &ephemeralPingSidecars
+                            )
                         ) {
                             officialBatchNodes.append((node: item, configJSON: officialJSON))
                         } else {

@@ -420,11 +420,14 @@ final class PacketTunnelProvider: NEPacketTunnelProvider, @unchecked Sendable {
             return settings
         }
 
+        let isOpenVPNBootstrap = !(snapshot.openVPNProfileJSON ?? "").isEmpty
         let ipv4 = NEIPv4Settings(
             addresses: [tun.tunIPv4.isEmpty ? "198.18.0.1" : tun.tunIPv4],
             subnetMasks: ["255.254.0.0"]
         )
-        ipv4.includedRoutes = [NEIPv4Route.default()]
+        // For OpenVPN, allocate the utun FD first WITHOUT hijacking default route 0.0.0.0/0 so outer DNS + TLS handshake
+        // routes directly over the physical uplink; `OnNetworkSettings` installs pushed routes + server IP exclusion once ready.
+        ipv4.includedRoutes = isOpenVPNBootstrap ? [] : [NEIPv4Route.default()]
         settings.ipv4Settings = ipv4
         settings.mtu = SuperRayConstants.tunMTU
 
@@ -433,7 +436,7 @@ final class PacketTunnelProvider: NEPacketTunnelProvider, @unchecked Sendable {
             dnsServers.append(tun.tunDnsIPv4.trimmingCharacters(in: .whitespaces))
         }
 
-        if tun.enableIPv6 {
+        if tun.enableIPv6 && !isOpenVPNBootstrap {
             let ipv6 = NEIPv6Settings(addresses: ["fc00::1"], networkPrefixLengths: [64])
             ipv6.includedRoutes = [NEIPv6Route.default()]
             settings.ipv6Settings = ipv6
@@ -446,21 +449,29 @@ final class PacketTunnelProvider: NEPacketTunnelProvider, @unchecked Sendable {
             dnsServers = ["1.1.1.1"]
         }
 
-        if tun.enableDoT {
-            let dot = NEDNSOverTLSSettings(servers: dnsServers)
-            if !tun.dotServerName.trimmingCharacters(in: .whitespaces).isEmpty {
-                dot.serverName = tun.dotServerName.trimmingCharacters(in: .whitespaces)
+        if !isOpenVPNBootstrap {
+            if tun.enableDoT {
+                let dot = NEDNSOverTLSSettings(servers: dnsServers)
+                if !tun.dotServerName.trimmingCharacters(in: .whitespaces).isEmpty {
+                    dot.serverName = tun.dotServerName.trimmingCharacters(in: .whitespaces)
+                }
+                dot.matchDomains = [""]
+                settings.dnsSettings = dot
+            } else {
+                let dns = NEDNSSettings(servers: dnsServers)
+                dns.matchDomains = [""]
+                settings.dnsSettings = dns
             }
-            dot.matchDomains = [""]
-            settings.dnsSettings = dot
-        } else {
-            let dns = NEDNSSettings(servers: dnsServers)
-            dns.matchDomains = [""]
-            settings.dnsSettings = dns
         }
 
-        if !tun.includeAllNetworks {
+        if !tun.includeAllNetworks && !isOpenVPNBootstrap {
             var excluded = tun.excludedRoutes
+            if tun.enableIPv6 {
+                // Exclude IPv6 link-local and Apple Continuity/HomeKit/Matter ULA (`fd00::/8`), while keeping FakeDNS (`2001:2::/48`) inside utun
+                for localV6 in ["fe80::/10", "fd00::/8"] where !excluded.contains(localV6) {
+                    excluded.append(localV6)
+                }
+            }
             if tun.hideVpnIcon {
                 if !excluded.contains("0.0.0.0/31") {
                     excluded.append("0.0.0.0/31")

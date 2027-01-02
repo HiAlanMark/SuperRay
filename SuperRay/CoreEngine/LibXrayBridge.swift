@@ -427,17 +427,40 @@ public enum LibXrayBridge {
         )
     }
 
-    // MARK: - Canonical Xray-core v26+ Schema Normalizer
+    // MARK: - Canonical Xray-core v26.12.31 Schema Normalizer
 
-    /// Normalizes a single Xray outbound dictionary to strict `Xray-core v26+` canonical schema:
+    /// Normalizes a single Xray outbound dictionary to strict `Xray-core v26.12.31` canonical schema:
     /// - Flattens removed `settings.vnext` (`vless`, `vmess`) and `settings.servers` (`trojan`, `shadowsocks`, `socks`, `http`) into flat `settings`.
-    /// - Strips removed `tlsSettings.allowInsecure` (replaced by `pinnedPeerCertSha256` / `verifyPeerCertByName` in Xray v26).
-    /// - Migrates deprecated `wsSettings.headers.Host` to independent `wsSettings.host`.
-    /// - Migrates legacy `hysteriaSettings.up` / `down` into `streamSettings.finalmask.quicParams` (`brutalUp` / `brutalDown`).
+    /// - Migrates legacy top-level `outbound.mux` into `settings.multiplex` (`maxInnerConns`, `xudpMaxInnerConns`, `xudpProxyUDP443`) for `vless`/`vmess`.
+    /// - Migrates removed `outbound.proxySettings.tag` into `streamSettings.sockopt.dialerProxy`.
+    /// - Migrates removed `h2`/`http`/`quic` transports to `xhttp` (`stream-one`) and removed `xtls` security to `tls` + `xtls-rprx-vision`.
+    /// - Lifts `headers.Host` to `host` across `wsSettings`, `httpupgradeSettings`, and `xhttpSettings` (which reject `Host` inside `headers`).
+    /// - Migrates legacy `kcpSettings.header` & `kcpSettings.seed` into `streamSettings.finalmask.udp` (`mkcp-legacy`).
+    /// - Migrates legacy `hysteriaSettings.up` / `down` into `streamSettings.finalmask.quicParams` and `sudoku` -> `tsudoku`.
     public static func normalizeOutboundForXray26(_ rawOutbound: [String: Any]) -> [String: Any] {
         guard rawOutbound["superrayEngine"] == nil else { return rawOutbound }
         var out = rawOutbound
-        let proto = ((out["protocol"] as? String) ?? "").lowercased()
+        var proto = ((out["protocol"] as? String) ?? "").lowercased()
+        if proto == "hysteria2" {
+            proto = "hysteria"
+            out["protocol"] = "hysteria"
+        }
+
+        // Extract and strip legacy top-level `mux` (ignored in Xray v26.12.31; migrated to `settings.multiplex` on VLESS/VMess)
+        let legacyMux = out["mux"] as? [String: Any]
+        out.removeValue(forKey: "mux")
+
+        // Extract and strip removed top-level `proxySettings` (`errors.PrintRemovedFeatureError` in Xray v26.12.31)
+        var legacyDialerProxyTag: String?
+        if let proxySettings = out["proxySettings"] as? [String: Any],
+           let tag = (proxySettings["tag"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines),
+           !tag.isEmpty {
+            legacyDialerProxyTag = tag
+        }
+        out.removeValue(forKey: "proxySettings")
+
+        // Check if legacy `streamSettings.security == "xtls"` needs `xtls-rprx-vision` flow on VLESS
+        let rawStreamSec = (((out["streamSettings"] as? [String: Any])?["security"] as? String) ?? "").lowercased()
 
         if var settings = out["settings"] as? [String: Any] {
             switch proto {
@@ -454,9 +477,47 @@ public enum LibXrayBridge {
                         if let flow = user["flow"] as? String, !flow.isEmpty {
                             flat["flow"] = flow
                         }
+                        if let level = (user["level"] as? NSNumber)?.intValue, level > 0 {
+                            flat["level"] = level
+                        }
+                        if let email = user["email"] as? String, !email.isEmpty {
+                            flat["email"] = email
+                        }
+                        if let rev = user["reverse"] as? [String: Any] {
+                            flat["reverse"] = rev
+                        }
+                    }
+                    for keepKey in ["multiplex", "reverse", "testpre", "testseed"] {
+                        if flat[keepKey] == nil, let existing = settings[keepKey] {
+                            flat[keepKey] = existing
+                        }
                     }
                     settings = flat
+                } else {
+                    let enc = ((settings["encryption"] as? String) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+                    settings["encryption"] = enc.isEmpty ? "none" : enc
                 }
+                if rawStreamSec == "xtls", ((settings["flow"] as? String) ?? "").isEmpty {
+                    settings["flow"] = "xtls-rprx-vision"
+                }
+                if settings["multiplex"] == nil, let mux = legacyMux, (mux["enabled"] as? Bool) == true {
+                    let flow = ((settings["flow"] as? String) ?? "").lowercased()
+                    let isVision = flow.hasPrefix("xtls-rprx-vision")
+                    var mp: [String: Any] = [:]
+                    if !isVision, let c = (mux["concurrency"] as? NSNumber)?.intValue, c > 0 {
+                        mp["maxInnerConns"] = min(128, c)
+                    }
+                    if let xc = (mux["xudpConcurrency"] as? NSNumber)?.intValue, xc > 0 {
+                        mp["xudpMaxInnerConns"] = min(128, xc)
+                    }
+                    if let udp443 = mux["xudpProxyUDP443"] as? String, !udp443.isEmpty {
+                        mp["xudpProxyUDP443"] = udp443
+                    }
+                    if !mp.isEmpty {
+                        settings["multiplex"] = mp
+                    }
+                }
+
             case "vmess":
                 if let vnext = (settings["vnext"] as? [[String: Any]])?.first {
                     var flat: [String: Any] = [
@@ -466,10 +527,38 @@ public enum LibXrayBridge {
                     if let user = (vnext["users"] as? [[String: Any]])?.first {
                         flat["id"] = (user["id"] as? String) ?? ""
                         flat["security"] = (user["security"] as? String) ?? "auto"
+                        if let level = (user["level"] as? NSNumber)?.intValue, level > 0 {
+                            flat["level"] = level
+                        }
+                        if let email = user["email"] as? String, !email.isEmpty {
+                            flat["email"] = email
+                        }
+                        if let exp = user["experiments"] as? String, !exp.isEmpty {
+                            flat["experiments"] = exp
+                        }
+                    }
+                    if let existingMP = settings["multiplex"] {
+                        flat["multiplex"] = existingMP
                     }
                     settings = flat
                 }
                 settings.removeValue(forKey: "alterId")
+                if settings["multiplex"] == nil, let mux = legacyMux, (mux["enabled"] as? Bool) == true {
+                    var mp: [String: Any] = [:]
+                    if let c = (mux["concurrency"] as? NSNumber)?.intValue, c > 0 {
+                        mp["maxInnerConns"] = min(128, c)
+                    }
+                    if let xc = (mux["xudpConcurrency"] as? NSNumber)?.intValue, xc > 0 {
+                        mp["xudpMaxInnerConns"] = min(128, xc)
+                    }
+                    if let udp443 = mux["xudpProxyUDP443"] as? String, !udp443.isEmpty {
+                        mp["xudpProxyUDP443"] = udp443
+                    }
+                    if !mp.isEmpty {
+                        settings["multiplex"] = mp
+                    }
+                }
+
             case "trojan":
                 if let srv = (settings["servers"] as? [[String: Any]])?.first {
                     var flat: [String: Any] = [
@@ -477,11 +566,16 @@ public enum LibXrayBridge {
                         "port": (srv["port"] as? NSNumber)?.intValue ?? 443,
                         "password": (srv["password"] as? String) ?? "",
                     ]
-                    if let flow = srv["flow"] as? String, !flow.isEmpty {
-                        flat["flow"] = flow
+                    if let level = (srv["level"] as? NSNumber)?.intValue, level > 0 {
+                        flat["level"] = level
+                    }
+                    if let email = srv["email"] as? String, !email.isEmpty {
+                        flat["email"] = email
                     }
                     settings = flat
                 }
+                settings.removeValue(forKey: "flow")
+
             case "shadowsocks":
                 if let srv = (settings["servers"] as? [[String: Any]])?.first {
                     var flat: [String: Any] = [
@@ -490,17 +584,18 @@ public enum LibXrayBridge {
                         "method": (srv["method"] as? String) ?? "aes-256-gcm",
                         "password": (srv["password"] as? String) ?? "",
                     ]
-                    if let uot = srv["uot"] as? Bool, uot {
-                        flat["uot"] = true
-                        if let ver = (srv["UoTVersion"] as? NSNumber)?.intValue {
-                            flat["UoTVersion"] = ver
-                        }
+                    if let level = (srv["level"] as? NSNumber)?.intValue, level > 0 {
+                        flat["level"] = level
                     }
-                    if let ivCheck = srv["ivCheck"] as? Bool {
-                        flat["ivCheck"] = ivCheck
+                    if let email = srv["email"] as? String, !email.isEmpty {
+                        flat["email"] = email
                     }
                     settings = flat
                 }
+                settings.removeValue(forKey: "uot")
+                settings.removeValue(forKey: "UoTVersion")
+                settings.removeValue(forKey: "ivCheck")
+
             case "socks", "http":
                 if let srv = (settings["servers"] as? [[String: Any]])?.first {
                     var flat: [String: Any] = [
@@ -519,44 +614,199 @@ public enum LibXrayBridge {
                     }
                     settings = flat
                 }
-            case "hysteria2":
-                out["protocol"] = "hysteria"
+
+            case "freedom":
+                let outTag = ((out["tag"] as? String) ?? "").lowercased()
+                if !outTag.contains("block") && settings["firewall"] == nil && settings["finalRules"] == nil {
+                    settings["firewall"] = [["action": "allow"]]
+                }
+
             default:
                 break
             }
             out["settings"] = settings
-        } else if proto == "hysteria2" {
-            out["protocol"] = "hysteria"
+        } else if proto == "freedom" {
+            let outTag = ((out["tag"] as? String) ?? "").lowercased()
+            if !outTag.contains("block") {
+                out["settings"] = ["firewall": [["action": "allow"]]]
+            }
         }
 
-        if var stream = out["streamSettings"] as? [String: Any] {
+        var stream = (out["streamSettings"] as? [String: Any]) ?? [:]
+        if let legacyTag = legacyDialerProxyTag {
+            var sockopt = (stream["sockopt"] as? [String: Any]) ?? [:]
+            if ((sockopt["dialerProxy"] as? String) ?? "").isEmpty {
+                sockopt["dialerProxy"] = legacyTag
+            }
+            stream["sockopt"] = sockopt
+        }
+
+        // Trojan over public networks requires TLS/REALITY in Xray v26.12.31 (`validateOutboundTransportSecurity`)
+        if proto == "trojan" {
+            let curSec = ((stream["security"] as? String) ?? "").lowercased()
+            let addr = (((out["settings"] as? [String: Any])?["address"] as? String) ?? "").lowercased()
+            let isPrivate = addr == "127.0.0.1" || addr == "localhost" || addr == "::1"
+                || addr.hasPrefix("10.") || addr.hasPrefix("192.168.")
+            if (curSec.isEmpty || curSec == "none") && (!isPrivate || stream["tlsSettings"] != nil) {
+                stream["security"] = "tls"
+            }
+        }
+
+        if !stream.isEmpty {
+            // Migrate removed `xtls` security -> `tls`
+            if ((stream["security"] as? String) ?? "").lowercased() == "xtls" {
+                stream["security"] = "tls"
+                if stream["tlsSettings"] == nil, let xtlsCfg = stream["xtlsSettings"] as? [String: Any] {
+                    stream["tlsSettings"] = xtlsCfg
+                }
+                stream.removeValue(forKey: "xtlsSettings")
+            }
+
+            // Migrate removed `h2`/`http`/`quic` transports -> `xhttp` (`stream-one`)
+            let netType = ((stream["network"] as? String) ?? "").lowercased()
+            if netType == "h2" || netType == "http" || netType == "h3" {
+                stream["network"] = "xhttp"
+                var xh = (stream["xhttpSettings"] as? [String: Any]) ?? [:]
+                if xh["mode"] == nil { xh["mode"] = "stream-one" }
+                if let legacyHTTP = stream["httpSettings"] as? [String: Any] {
+                    if xh["path"] == nil, let p = legacyHTTP["path"] as? String, !p.isEmpty {
+                        xh["path"] = p
+                    }
+                    if xh["host"] == nil {
+                        if let hosts = legacyHTTP["host"] as? [String], let h0 = hosts.first, !h0.isEmpty {
+                            xh["host"] = h0
+                        } else if let h = legacyHTTP["host"] as? String, !h.isEmpty {
+                            xh["host"] = h
+                        }
+                    }
+                }
+                stream.removeValue(forKey: "httpSettings")
+                stream["xhttpSettings"] = xh
+            } else if netType == "quic" {
+                stream["network"] = "xhttp"
+                var xh = (stream["xhttpSettings"] as? [String: Any]) ?? [:]
+                if xh["mode"] == nil { xh["mode"] = "stream-one" }
+                stream.removeValue(forKey: "quicSettings")
+                stream["xhttpSettings"] = xh
+                if ((stream["security"] as? String) ?? "").lowercased() == "tls" {
+                    var tls = (stream["tlsSettings"] as? [String: Any]) ?? [:]
+                    if tls["alpn"] == nil { tls["alpn"] = ["h3"] }
+                    stream["tlsSettings"] = tls
+                }
+            } else if netType == "splithttp" {
+                stream["network"] = "xhttp"
+            }
+
+            if stream["xhttpSettings"] == nil, let splitCfg = stream["splithttpSettings"] as? [String: Any] {
+                stream["xhttpSettings"] = splitCfg
+                stream.removeValue(forKey: "splithttpSettings")
+            }
+
             if var tls = stream["tlsSettings"] as? [String: Any] {
                 tls.removeValue(forKey: "allowInsecure")
                 stream["tlsSettings"] = tls
             }
+
             if var reality = stream["realitySettings"] as? [String: Any] {
                 if reality["password"] == nil, let pk = reality["publicKey"] as? String, !pk.isEmpty {
                     reality["password"] = pk
                 }
                 reality.removeValue(forKey: "publicKey")
+                let fp = ((reality["fingerprint"] as? String) ?? "").lowercased()
+                if fp.isEmpty || fp == "unsafe" || fp == "hellogolang" {
+                    reality["fingerprint"] = "chrome"
+                }
+                if let spx = reality["spiderX"] as? String, !spx.isEmpty, !spx.hasPrefix("/") {
+                    reality["spiderX"] = "/" + spx
+                }
+                if let sid = (reality["shortId"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines),
+                   sid.count % 2 == 1 {
+                    reality["shortId"] = "0" + sid
+                }
                 stream["realitySettings"] = reality
             }
-            if var ws = stream["wsSettings"] as? [String: Any],
-               var headers = ws["headers"] as? [String: Any] {
-                let headerHost = (headers["Host"] as? String) ?? (headers["host"] as? String)
-                headers.removeValue(forKey: "Host")
-                headers.removeValue(forKey: "host")
-                if ((ws["host"] as? String) ?? "").isEmpty, let headerHost, !headerHost.isEmpty {
-                    ws["host"] = headerHost
+
+            // Lift `headers.Host` -> `host` across wsSettings, httpupgradeSettings, and xhttpSettings
+            for settingsKey in ["wsSettings", "httpupgradeSettings", "xhttpSettings"] {
+                if var sub = stream[settingsKey] as? [String: Any],
+                   var headers = sub["headers"] as? [String: Any] {
+                    var foundHost: String?
+                    for k in Array(headers.keys) where k.lowercased() == "host" {
+                        if foundHost == nil, let v = headers[k] as? String, !v.isEmpty {
+                            foundHost = v
+                        }
+                        headers.removeValue(forKey: k)
+                    }
+                    if ((sub["host"] as? String) ?? "").isEmpty, let foundHost {
+                        sub["host"] = foundHost
+                    }
+                    if headers.isEmpty {
+                        sub.removeValue(forKey: "headers")
+                    } else {
+                        sub["headers"] = headers
+                    }
+                    stream[settingsKey] = sub
                 }
-                if headers.isEmpty {
-                    ws.removeValue(forKey: "headers")
-                } else {
-                    ws["headers"] = headers
-                }
-                stream["wsSettings"] = ws
             }
+
+            // Migrate legacy `kcpSettings.header` & `kcpSettings.seed` -> `finalmask.udp` (`mkcp-legacy`) for Xray v26.12.31
+            let effectiveNet = ((stream["network"] as? String) ?? "").lowercased()
+            if effectiveNet == "kcp" || effectiveNet == "mkcp",
+               var kcp = stream["kcpSettings"] as? [String: Any] {
+                let rawSeed = (kcp["seed"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines)
+                var rawHeaderType: String?
+                var rawHeaderDomain: String?
+                if let hdr = kcp["header"] as? [String: Any],
+                   let hType = (hdr["type"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased(),
+                   !hType.isEmpty {
+                    rawHeaderType = hType
+                    rawHeaderDomain = (hdr["domain"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines)
+                }
+                kcp.removeValue(forKey: "seed")
+                kcp.removeValue(forKey: "header")
+                kcp.removeValue(forKey: "congestion")
+                kcp.removeValue(forKey: "readBufferSize")
+                kcp.removeValue(forKey: "writeBufferSize")
+                stream["kcpSettings"] = kcp
+
+                var fm = (stream["finalmask"] as? [String: Any]) ?? [:]
+                var udpMasks = (fm["udp"] as? [[String: Any]]) ?? []
+                let alreadyHasMKCPMask = udpMasks.contains {
+                    let t = (($0["type"] as? String) ?? "").lowercased()
+                    return t.hasPrefix("mkcp") || t.hasPrefix("header-")
+                }
+                if !alreadyHasMKCPMask && (rawSeed != nil || (rawHeaderType != nil && rawHeaderType != "none")) {
+                    if let hType = rawHeaderType, hType != "none" {
+                        let mappedHeader: String? = {
+                            switch hType {
+                            case "wechat-video", "wechat": return "wechat"
+                            case "srtp", "utp", "dtls", "wireguard", "dns": return hType
+                            default: return nil
+                            }
+                        }()
+                        if let mappedHeader {
+                            var hs: [String: Any] = ["header": mappedHeader]
+                            if mappedHeader == "dns", let d = rawHeaderDomain, !d.isEmpty {
+                                hs["value"] = d
+                            }
+                            udpMasks.append(["type": "mkcp-legacy", "settings": hs])
+                        }
+                    }
+                    // Always append mKCP payload encryption (AES-128-GCM if seed set, or original checksum if empty)
+                    var cs: [String: Any] = [:]
+                    if let s = rawSeed, !s.isEmpty {
+                        cs["value"] = s
+                    }
+                    udpMasks.append(["type": "mkcp-legacy", "settings": cs])
+                    fm["udp"] = udpMasks
+                    stream["finalmask"] = fm
+                }
+            }
+
             if var hy = stream["hysteriaSettings"] as? [String: Any] {
+                if hy["version"] == nil {
+                    hy["version"] = 2
+                }
                 let legacyUp = (hy["up"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
                 let legacyDown = (hy["down"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
                 hy.removeValue(forKey: "up")
@@ -576,17 +826,28 @@ public enum LibXrayBridge {
                     stream["finalmask"] = fm
                 }
             }
+
             // Xray-core v26.12.31 (#7531) replaced legacy `sudoku` finalmask with unified `tsudoku` (TCP + UDP)
+            // and requires non-empty `mode` on `udphop`.
             if var fm = stream["finalmask"] as? [String: Any] {
                 var didUpgradeMask = false
                 for maskKey in ["tcp", "udp"] {
                     if var masks = fm[maskKey] as? [[String: Any]] {
                         var maskListChanged = false
                         for idx in masks.indices {
-                            if (masks[idx]["type"] as? String)?.lowercased() == "sudoku" {
+                            let mType = ((masks[idx]["type"] as? String) ?? "").lowercased()
+                            if mType == "sudoku" {
                                 masks[idx]["type"] = "tsudoku"
                                 maskListChanged = true
                                 didUpgradeMask = true
+                            } else if mType == "udphop" {
+                                var ms = (masks[idx]["settings"] as? [String: Any]) ?? [:]
+                                if ((ms["mode"] as? String) ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                                    ms["mode"] = "intervalLocal,intervalRemote"
+                                    masks[idx]["settings"] = ms
+                                    maskListChanged = true
+                                    didUpgradeMask = true
+                                }
                             }
                         }
                         if maskListChanged {

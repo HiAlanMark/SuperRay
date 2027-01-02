@@ -17,22 +17,43 @@ CLANG="$(xcrun --find clang)"
 
 cd "${SRC_DIR}"
 
-echo "==> [1/4] Building c-archive for macOS (arm64)..."
+echo "==> [1/4] Building universal c-archive for macOS (arm64 + x86_64)..."
 CGO_ENABLED=1 GOOS=darwin GOARCH=arm64 \
   CC="${CLANG}" \
   CGO_CFLAGS="-isysroot ${MACOS_SDK} -mmacosx-version-min=14.0 -arch arm64" \
   CGO_LDFLAGS="-isysroot ${MACOS_SDK} -mmacosx-version-min=14.0 -arch arm64" \
-  go build -trimpath -ldflags="-s -w" -buildmode=c-archive -o "${WORK_DIR}/macos/libcore.a" .
+  go build -trimpath -ldflags="-s -w" -buildmode=c-archive -o "${WORK_DIR}/macos/libcore_arm64.a" .
+
+CGO_ENABLED=1 GOOS=darwin GOARCH=amd64 \
+  CC="${CLANG}" \
+  CGO_CFLAGS="-isysroot ${MACOS_SDK} -mmacosx-version-min=14.0 -arch x86_64" \
+  CGO_LDFLAGS="-isysroot ${MACOS_SDK} -mmacosx-version-min=14.0 -arch x86_64" \
+  go build -trimpath -ldflags="-s -w" -buildmode=c-archive -o "${WORK_DIR}/macos/libcore_x86_64.a" .
 
 "${CLANG}" -dynamiclib \
   -isysroot "${MACOS_SDK}" \
   -arch arm64 \
   -mmacosx-version-min=14.0 \
   -install_name "@rpath/SuperExtraCore.framework/Versions/A/SuperExtraCore" \
-  -Wl,-force_load,"${WORK_DIR}/macos/libcore.a" \
+  -Wl,-force_load,"${WORK_DIR}/macos/libcore_arm64.a" \
   -Wl,-exported_symbols_list,"${SRC_DIR}/exports.txt" \
   -framework CoreFoundation -framework Security -lresolv \
-  -o "${WORK_DIR}/macos/SuperExtraCore_bin"
+  -o "${WORK_DIR}/macos/SuperExtraCore_arm64"
+
+"${CLANG}" -dynamiclib \
+  -isysroot "${MACOS_SDK}" \
+  -arch x86_64 \
+  -mmacosx-version-min=14.0 \
+  -install_name "@rpath/SuperExtraCore.framework/Versions/A/SuperExtraCore" \
+  -Wl,-force_load,"${WORK_DIR}/macos/libcore_x86_64.a" \
+  -Wl,-exported_symbols_list,"${SRC_DIR}/exports.txt" \
+  -framework CoreFoundation -framework Security -lresolv \
+  -o "${WORK_DIR}/macos/SuperExtraCore_x86_64"
+
+lipo -create \
+  "${WORK_DIR}/macos/SuperExtraCore_arm64" \
+  "${WORK_DIR}/macos/SuperExtraCore_x86_64" \
+  -output "${WORK_DIR}/macos/SuperExtraCore_bin"
 
 MAC_FW="${WORK_DIR}/macos/SuperExtraCore.framework"
 mkdir -p "${MAC_FW}/Versions/A/Headers" "${MAC_FW}/Versions/A/Modules" "${MAC_FW}/Versions/A/Resources"
@@ -122,12 +143,18 @@ cat > "${IOS_FW}/Info.plist" <<'EOF'
 </plist>
 EOF
 
-echo "==> [3/4] Building c-archive for iOS Simulator (arm64)..."
+echo "==> [3/4] Building universal c-archive for iOS Simulator (arm64 + x86_64)..."
 CGO_ENABLED=1 GOOS=ios GOARCH=arm64 \
   CC="${CLANG}" \
   CGO_CFLAGS="-isysroot ${IOSSIM_SDK} -target arm64-apple-ios17.0-simulator" \
   CGO_LDFLAGS="-isysroot ${IOSSIM_SDK} -target arm64-apple-ios17.0-simulator" \
-  go build -trimpath -ldflags="-s -w" -buildmode=c-archive -o "${WORK_DIR}/iossim/libcore.a" .
+  go build -trimpath -ldflags="-s -w" -buildmode=c-archive -o "${WORK_DIR}/iossim/libcore_arm64.a" .
+
+CGO_ENABLED=1 GOOS=ios GOARCH=amd64 \
+  CC="${CLANG}" \
+  CGO_CFLAGS="-isysroot ${IOSSIM_SDK} -target x86_64-apple-ios17.0-simulator" \
+  CGO_LDFLAGS="-isysroot ${IOSSIM_SDK} -target x86_64-apple-ios17.0-simulator" \
+  go build -trimpath -ldflags="-s -w" -buildmode=c-archive -o "${WORK_DIR}/iossim/libcore_x86_64.a" .
 
 SIM_FW="${WORK_DIR}/iossim/SuperExtraCore.framework"
 mkdir -p "${SIM_FW}/Headers" "${SIM_FW}/Modules"
@@ -135,10 +162,24 @@ mkdir -p "${SIM_FW}/Headers" "${SIM_FW}/Modules"
   -isysroot "${IOSSIM_SDK}" \
   -target arm64-apple-ios17.0-simulator \
   -install_name "@rpath/SuperExtraCore.framework/SuperExtraCore" \
-  -Wl,-force_load,"${WORK_DIR}/iossim/libcore.a" \
+  -Wl,-force_load,"${WORK_DIR}/iossim/libcore_arm64.a" \
   -Wl,-exported_symbols_list,"${SRC_DIR}/exports.txt" \
   -framework CoreFoundation -framework Security -lresolv \
-  -o "${SIM_FW}/SuperExtraCore"
+  -o "${WORK_DIR}/iossim/SuperExtraCore_arm64"
+
+"${CLANG}" -dynamiclib \
+  -isysroot "${IOSSIM_SDK}" \
+  -target x86_64-apple-ios17.0-simulator \
+  -install_name "@rpath/SuperExtraCore.framework/SuperExtraCore" \
+  -Wl,-force_load,"${WORK_DIR}/iossim/libcore_x86_64.a" \
+  -Wl,-exported_symbols_list,"${SRC_DIR}/exports.txt" \
+  -framework CoreFoundation -framework Security -lresolv \
+  -o "${WORK_DIR}/iossim/SuperExtraCore_x86_64"
+
+lipo -create \
+  "${WORK_DIR}/iossim/SuperExtraCore_arm64" \
+  "${WORK_DIR}/iossim/SuperExtraCore_x86_64" \
+  -output "${SIM_FW}/SuperExtraCore"
 cp -f "${SRC_DIR}/SuperExtraCore.h" "${SIM_FW}/Headers/SuperExtraCore.h"
 cp -f "${SRC_DIR}/module.modulemap" "${SIM_FW}/Modules/module.modulemap"
 cat > "${SIM_FW}/Info.plist" <<'EOF'

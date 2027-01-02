@@ -14,10 +14,12 @@ import (
 	"fmt"
 	"io"
 	"math"
+	mrand "math/rand/v2"
 	"net"
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"golang.org/x/crypto/chacha20poly1305"
@@ -34,6 +36,7 @@ type Config struct {
 	Method     string `json:"method"`
 	Password   string `json:"password"`
 	Detour     string `json:"detour"`
+	UDPOverTCP bool   `json:"udp_over_tcp"`
 }
 
 type cipherKind int
@@ -44,10 +47,11 @@ const (
 )
 
 type cipherSpec struct {
-	kind    cipherKind
-	keySize int
-	saltLen int
-	newAEAD func(key []byte) (cipher.AEAD, error)
+	kind     cipherKind
+	isChaCha bool
+	keySize  int
+	saltLen  int
+	newAEAD  func(key []byte) (cipher.AEAD, error)
 }
 
 func resolveCipher(method string) (cipherSpec, error) {
@@ -57,15 +61,15 @@ func resolveCipher(method string) (cipherSpec, error) {
 	case "aes-256-gcm", "aead_aes_256_gcm":
 		return cipherSpec{kind: cipherClassicAEAD, keySize: 32, saltLen: 32, newAEAD: newAESGCM}, nil
 	case "chacha20-ietf-poly1305", "chacha20-poly1305", "aead_chacha20_poly1305":
-		return cipherSpec{kind: cipherClassicAEAD, keySize: 32, saltLen: 32, newAEAD: chacha20poly1305.New}, nil
+		return cipherSpec{kind: cipherClassicAEAD, isChaCha: true, keySize: 32, saltLen: 32, newAEAD: chacha20poly1305.New}, nil
 	case "xchacha20-ietf-poly1305", "xchacha20-poly1305", "aead_xchacha20_poly1305":
-		return cipherSpec{kind: cipherClassicAEAD, keySize: 32, saltLen: 32, newAEAD: chacha20poly1305.NewX}, nil
+		return cipherSpec{kind: cipherClassicAEAD, isChaCha: true, keySize: 32, saltLen: 32, newAEAD: chacha20poly1305.NewX}, nil
 	case "2022-blake3-aes-128-gcm":
 		return cipherSpec{kind: cipher2022BLAKE3, keySize: 16, saltLen: 16, newAEAD: newAESGCM}, nil
 	case "2022-blake3-aes-256-gcm":
 		return cipherSpec{kind: cipher2022BLAKE3, keySize: 32, saltLen: 32, newAEAD: newAESGCM}, nil
 	case "2022-blake3-chacha20-poly1305":
-		return cipherSpec{kind: cipher2022BLAKE3, keySize: 32, saltLen: 32, newAEAD: chacha20poly1305.New}, nil
+		return cipherSpec{kind: cipher2022BLAKE3, isChaCha: true, keySize: 32, saltLen: 32, newAEAD: chacha20poly1305.New}, nil
 	default:
 		return cipherSpec{}, fmt.Errorf("shadowsocks: unsupported cipher %q", method)
 	}
@@ -95,23 +99,70 @@ func evpBytesToKey(password string, keyLen int) []byte {
 	return out[:keyLen]
 }
 
-func parse2022PSK(password string, keySize int) ([]byte, error) {
-	parts := strings.Split(strings.TrimSpace(password), ":")
-	last := strings.TrimSpace(parts[len(parts)-1])
-	decoded, err := base64.StdEncoding.DecodeString(last)
-	if err != nil {
-		decoded, err = base64.RawStdEncoding.DecodeString(last)
+func parse2022PSKList(password string, keySize int, isChaCha bool) ([][]byte, error) {
+	trimmed := strings.TrimSpace(password)
+	if trimmed == "" {
+		return nil, errors.New("shadowsocks-2022: PSK is empty")
 	}
-	if err != nil {
-		if len(last) == keySize {
-			return []byte(last), nil
+	parts := strings.Split(trimmed, ":")
+	if isChaCha && len(parts) > 1 {
+		return nil, errors.New("shadowsocks-2022: multi-user EIH (iPSK:uPSK) is not supported for chacha20-poly1305")
+	}
+	pskList := make([][]byte, 0, len(parts))
+	for idx, rawPart := range parts {
+		part := strings.TrimSpace(rawPart)
+		decoded, err := base64.StdEncoding.DecodeString(part)
+		if err != nil {
+			decoded, err = base64.RawStdEncoding.DecodeString(part)
 		}
-		return nil, fmt.Errorf("shadowsocks-2022: password must be base64 PSK of %d bytes: %w", keySize, err)
+		if err != nil {
+			if len(part) == keySize {
+				decoded = []byte(part)
+			} else {
+				return nil, fmt.Errorf("shadowsocks-2022: PSK[%d] must be base64 of %d bytes: %w", idx, keySize, err)
+			}
+		}
+		if len(decoded) != keySize {
+			return nil, fmt.Errorf("shadowsocks-2022: PSK[%d] expected %d bytes, got %d bytes", idx, keySize, len(decoded))
+		}
+		pskList = append(pskList, decoded)
 	}
-	if len(decoded) != keySize {
-		return nil, fmt.Errorf("shadowsocks-2022: expected %d-byte PSK, got %d bytes", keySize, len(decoded))
+	return pskList, nil
+}
+
+func deriveIdentitySubkey(currPSK, salt []byte, keySize int) []byte {
+	mat := make([]byte, len(currPSK)+len(salt))
+	copy(mat, currPSK)
+	copy(mat[len(currPSK):], salt)
+	sub := make([]byte, keySize)
+	blake3.DeriveKey(sub, "shadowsocks 2022 identity subkey", mat)
+	return sub
+}
+
+func deriveUserPSKHash16(psk []byte) [16]byte {
+	sum := blake3.Sum512(psk)
+	var out [16]byte
+	copy(out[:], sum[:16])
+	return out
+}
+
+func buildSIP023TCPIdentityHeaders(pskList [][]byte, clientSalt []byte, keySize int) ([]byte, error) {
+	if len(pskList) <= 1 {
+		return nil, nil
 	}
-	return decoded, nil
+	eihBuf := make([]byte, 0, (len(pskList)-1)*16)
+	for i := 0; i < len(pskList)-1; i++ {
+		idSubkey := deriveIdentitySubkey(pskList[i], clientSalt, keySize)
+		blk, err := aes.NewCipher(idSubkey)
+		if err != nil {
+			return nil, err
+		}
+		pskHash := deriveUserPSKHash16(pskList[i+1])
+		var enc [16]byte
+		blk.Encrypt(enc[:], pskHash[:])
+		eihBuf = append(eihBuf, enc[:]...)
+	}
+	return eihBuf, nil
 }
 
 func deriveSubkey(spec cipherSpec, masterKey, salt []byte) ([]byte, error) {
@@ -133,6 +184,7 @@ func deriveSubkey(spec cipherSpec, masterKey, salt []byte) ([]byte, error) {
 type Outbound struct {
 	cfg       Config
 	spec      cipherSpec
+	pskList   [][]byte
 	masterKey []byte
 	detour    common.OutboundDialer
 }
@@ -145,12 +197,14 @@ func New(cfg Config, detour common.OutboundDialer) (*Outbound, error) {
 	if err != nil {
 		return nil, err
 	}
+	var pskList [][]byte
 	var mk []byte
 	if spec.kind == cipher2022BLAKE3 {
-		mk, err = parse2022PSK(cfg.Password, spec.keySize)
+		pskList, err = parse2022PSKList(cfg.Password, spec.keySize, spec.isChaCha)
 		if err != nil {
 			return nil, err
 		}
+		mk = pskList[len(pskList)-1]
 	} else {
 		if cfg.Password == "" {
 			return nil, errors.New("shadowsocks: password is empty")
@@ -163,6 +217,7 @@ func New(cfg Config, detour common.OutboundDialer) (*Outbound, error) {
 	return &Outbound{
 		cfg:       cfg,
 		spec:      spec,
+		pskList:   pskList,
 		masterKey: mk,
 		detour:    detour,
 	}, nil
@@ -213,6 +268,7 @@ func (o *Outbound) DialTCP(ctx context.Context, dst common.TargetAddr) (net.Conn
 	sc := &ssStreamConn{
 		Conn:         rawConn,
 		spec:         o.spec,
+		pskList:      o.pskList,
 		masterKey:    o.masterKey,
 		txSalt:       txSalt,
 		txAEAD:       txAEAD,
@@ -226,6 +282,7 @@ func (o *Outbound) DialTCP(ctx context.Context, dst common.TargetAddr) (net.Conn
 type ssStreamConn struct {
 	net.Conn
 	spec         cipherSpec
+	pskList      [][]byte
 	masterKey    []byte
 	writeMu      sync.Mutex
 	txSalt       []byte
@@ -322,9 +379,10 @@ func (c *ssStreamConn) writeInitialStreamFrame(initialPayload []byte) error {
 		}
 
 		// Variable-Length Header: [Addr | PaddingLen (2B BE) | Padding | InitialPayload]
+		const maxPaddingLen = 900
 		padLen := 0
-		if len(firstData) == 0 {
-			padLen = 64
+		if len(firstData) < maxPaddingLen {
+			padLen = mrand.IntN(maxPaddingLen) + 1
 		}
 		varHdr := make([]byte, len(c.pendingDst)+2+padLen+len(firstData))
 		copy(varHdr, c.pendingDst)
@@ -336,13 +394,25 @@ func (c *ssStreamConn) writeInitialStreamFrame(initialPayload []byte) error {
 		binary.BigEndian.PutUint64(fixedHdr[1:9], uint64(time.Now().Unix()))
 		binary.BigEndian.PutUint16(fixedHdr[9:11], uint16(len(varHdr)))
 
+		eihBytes, err := buildSIP023TCPIdentityHeaders(c.pskList, c.txSalt, c.spec.keySize)
+		if err != nil {
+			return err
+		}
+
 		encFixed := c.sealChunk(fixedHdr[:])
 		encVar := c.sealChunk(varHdr)
 
-		wire := make([]byte, len(c.txSalt)+len(encFixed)+len(encVar))
-		copy(wire, c.txSalt)
-		copy(wire[len(c.txSalt):], encFixed)
-		copy(wire[len(c.txSalt)+len(encFixed):], encVar)
+		wire := make([]byte, len(c.txSalt)+len(eihBytes)+len(encFixed)+len(encVar))
+		off := 0
+		copy(wire[off:], c.txSalt)
+		off += len(c.txSalt)
+		if len(eihBytes) > 0 {
+			copy(wire[off:], eihBytes)
+			off += len(eihBytes)
+		}
+		copy(wire[off:], encFixed)
+		off += len(encFixed)
+		copy(wire[off:], encVar)
 		if _, err := c.Conn.Write(wire); err != nil {
 			return err
 		}
@@ -499,8 +569,273 @@ func (c *ssStreamConn) Read(p []byte) (int, error) {
 	return c.rxPlain.Read(p)
 }
 
-func (o *Outbound) DialUDP(_ context.Context) (common.UDPSession, error) {
-	return nil, common.ErrUDPNotSupported
+// DialUDP supports:
+// 1. Official `sing-uot` v2 (`sp.v2.udp-over-tcp.arpa:0`) when tunneled over a TCP detour (e.g. ShadowTLS v1/v2/v3) or `udp_over_tcp: true`.
+// 2. Native Shadowsocks AEAD & SIP022/SIP023 (AES & ChaCha20) UDP sockets when dialing directly without TCP detour.
+func (o *Outbound) DialUDP(ctx context.Context) (common.UDPSession, error) {
+	if o.detour != nil || o.cfg.UDPOverTCP {
+		st, err := o.DialTCP(ctx, common.TargetAddr{
+			Host: common.UoTV2MagicHost,
+			Port: 0,
+		})
+		if err != nil {
+			return nil, err
+		}
+		return common.NewUoTV2Session(st)
+	}
+
+	port := o.cfg.ServerPort
+	if port <= 0 {
+		port = 8388
+	}
+	var d net.Dialer
+	uConn, err := d.DialContext(ctx, "udp", net.JoinHostPort(o.cfg.Server, strconv.Itoa(port)))
+	if err != nil {
+		return nil, err
+	}
+	sess := &ssNativeUDPSession{
+		conn:      uConn,
+		spec:      o.spec,
+		pskList:   o.pskList,
+		masterKey: o.masterKey,
+	}
+	if o.spec.kind == cipher2022BLAKE3 {
+		var sidBuf [8]byte
+		_, _ = rand.Read(sidBuf[:])
+		sess.clientSessionID = binary.BigEndian.Uint64(sidBuf[:])
+	}
+	return sess, nil
+}
+
+type ssNativeUDPSession struct {
+	conn            net.Conn
+	spec            cipherSpec
+	pskList         [][]byte
+	masterKey       []byte
+	clientSessionID uint64
+	txPacketID      atomic.Uint64
+	serverSessionID atomic.Uint64
+	serverAEADMu    sync.Mutex
+	serverAEAD      cipher.AEAD
+}
+
+func (u *ssNativeUDPSession) WriteTo(payload []byte, dst common.TargetAddr) error {
+	addrBytes, err := dst.EncodeSOCKS5Addr()
+	if err != nil {
+		return err
+	}
+	if u.spec.kind == cipherClassicAEAD {
+		salt := make([]byte, u.spec.saltLen)
+		if _, err := io.ReadFull(rand.Reader, salt); err != nil {
+			return err
+		}
+		subkey, err := deriveSubkey(u.spec, u.masterKey, salt)
+		if err != nil {
+			return err
+		}
+		aead, err := u.spec.newAEAD(subkey)
+		if err != nil {
+			return err
+		}
+		plain := make([]byte, len(addrBytes)+len(payload))
+		copy(plain, addrBytes)
+		copy(plain[len(addrBytes):], payload)
+		nonce := make([]byte, aead.NonceSize())
+		ct := aead.Seal(nil, nonce, plain, nil)
+		pkt := make([]byte, len(salt)+len(ct))
+		copy(pkt, salt)
+		copy(pkt[len(salt):], ct)
+		_, err = u.conn.Write(pkt)
+		return err
+	}
+
+	// SIP022 / SIP023 UDP packet framing
+	pid := u.txPacketID.Add(1) - 1
+	body := make([]byte, 1+8+2+len(addrBytes)+len(payload))
+	body[0] = 0x00 // HeaderTypeClient
+	binary.BigEndian.PutUint64(body[1:9], uint64(time.Now().Unix()))
+	binary.BigEndian.PutUint16(body[9:11], 0) // PaddingLen = 0
+	copy(body[11:], addrBytes)
+	copy(body[11+len(addrBytes):], payload)
+
+	if u.spec.isChaCha {
+		aead, err := chacha20poly1305.NewX(u.masterKey)
+		if err != nil {
+			return err
+		}
+		var nonce [24]byte
+		_, _ = rand.Read(nonce[:])
+		plain := make([]byte, 16+len(body))
+		binary.BigEndian.PutUint64(plain[0:8], u.clientSessionID)
+		binary.BigEndian.PutUint64(plain[8:16], pid)
+		copy(plain[16:], body)
+		ct := aead.Seal(nil, nonce[:], plain, nil)
+		pkt := append(nonce[:], ct...)
+		_, err = u.conn.Write(pkt)
+		return err
+	}
+
+	// SIP022 AES-128/256-GCM separate header + EIH + session AEAD
+	var sepHdr [16]byte
+	binary.BigEndian.PutUint64(sepHdr[0:8], u.clientSessionID)
+	binary.BigEndian.PutUint64(sepHdr[8:16], pid)
+
+	firstBlock, err := aes.NewCipher(u.pskList[0])
+	if err != nil {
+		return err
+	}
+	var encHdr [16]byte
+	firstBlock.Encrypt(encHdr[:], sepHdr[:])
+
+	var eihOut []byte
+	if len(u.pskList) > 1 {
+		eihOut = make([]byte, 0, (len(u.pskList)-1)*16)
+		for i := 0; i < len(u.pskList)-1; i++ {
+			blk, err := aes.NewCipher(u.pskList[i])
+			if err != nil {
+				return err
+			}
+			hNext := deriveUserPSKHash16(u.pskList[i+1])
+			var xored [16]byte
+			for j := 0; j < 16; j++ {
+				xored[j] = hNext[j] ^ encHdr[j]
+			}
+			var encEIH [16]byte
+			blk.Encrypt(encEIH[:], xored[:])
+			eihOut = append(eihOut, encEIH[:]...)
+		}
+	}
+
+	subkey, err := deriveSubkey(u.spec, u.masterKey, sepHdr[0:8])
+	if err != nil {
+		return err
+	}
+	aead, err := u.spec.newAEAD(subkey)
+	if err != nil {
+		return err
+	}
+	ct := aead.Seal(nil, sepHdr[4:16], body, nil)
+
+	pkt := make([]byte, 16+len(eihOut)+len(ct))
+	copy(pkt[0:16], encHdr[:])
+	if len(eihOut) > 0 {
+		copy(pkt[16:16+len(eihOut)], eihOut)
+	}
+	copy(pkt[16+len(eihOut):], ct)
+	_, err = u.conn.Write(pkt)
+	return err
+}
+
+func (u *ssNativeUDPSession) ReadFrom() ([]byte, common.TargetAddr, error) {
+	buf := make([]byte, 65535)
+	for {
+		n, err := u.conn.Read(buf)
+		if err != nil {
+			return nil, common.TargetAddr{}, err
+		}
+		pkt := buf[:n]
+		if u.spec.kind == cipherClassicAEAD {
+			if len(pkt) < u.spec.saltLen+16+7 {
+				continue
+			}
+			salt := pkt[:u.spec.saltLen]
+			subkey, err := deriveSubkey(u.spec, u.masterKey, salt)
+			if err != nil {
+				continue
+			}
+			aead, err := u.spec.newAEAD(subkey)
+			if err != nil {
+				continue
+			}
+			plain, err := aead.Open(nil, make([]byte, aead.NonceSize()), pkt[u.spec.saltLen:], nil)
+			if err != nil {
+				continue
+			}
+			r := bytes.NewReader(plain)
+			src, _, err := common.ReadSOCKS5Addr(r)
+			if err != nil {
+				continue
+			}
+			out := make([]byte, r.Len())
+			_, _ = io.ReadFull(r, out)
+			return out, src, nil
+		}
+
+		// SIP022 UDP response
+		var body []byte
+		if u.spec.isChaCha {
+			if len(pkt) < 24+16+19 {
+				continue
+			}
+			aead, err := chacha20poly1305.NewX(u.masterKey)
+			if err != nil {
+				continue
+			}
+			plain, err := aead.Open(nil, pkt[:24], pkt[24:], nil)
+			if err != nil || len(plain) < 16+19 {
+				continue
+			}
+			body = plain[16:]
+		} else {
+			if len(pkt) < 16+16+19 {
+				continue
+			}
+			blk, err := aes.NewCipher(u.masterKey)
+			if err != nil {
+				continue
+			}
+			var sepHdr [16]byte
+			blk.Decrypt(sepHdr[:], pkt[:16])
+			srvSID := binary.BigEndian.Uint64(sepHdr[0:8])
+
+			u.serverAEADMu.Lock()
+			if u.serverAEAD == nil || u.serverSessionID.Load() != srvSID {
+				if subkey, sErr := deriveSubkey(u.spec, u.masterKey, sepHdr[0:8]); sErr == nil {
+					if aead, aErr := u.spec.newAEAD(subkey); aErr == nil {
+						u.serverAEAD = aead
+						u.serverSessionID.Store(srvSID)
+					}
+				}
+			}
+			aead := u.serverAEAD
+			u.serverAEADMu.Unlock()
+			if aead == nil {
+				continue
+			}
+			var oErr error
+			body, oErr = aead.Open(nil, sepHdr[4:16], pkt[16:], nil)
+			if oErr != nil || len(body) < 19 {
+				continue
+			}
+		}
+
+		if body[0] != 0x01 { // HeaderTypeServer
+			continue
+		}
+		srvEpoch := int64(binary.BigEndian.Uint64(body[1:9]))
+		if math.Abs(float64(time.Now().Unix()-srvEpoch)) > 30 {
+			continue
+		}
+		if binary.BigEndian.Uint64(body[9:17]) != u.clientSessionID {
+			continue
+		}
+		padLen := int(binary.BigEndian.Uint16(body[17:19]))
+		if len(body) < 19+padLen {
+			continue
+		}
+		r := bytes.NewReader(body[19+padLen:])
+		src, _, err := common.ReadSOCKS5Addr(r)
+		if err != nil {
+			continue
+		}
+		out := make([]byte, r.Len())
+		_, _ = io.ReadFull(r, out)
+		return out, src, nil
+	}
+}
+
+func (u *ssNativeUDPSession) Close() error {
+	return u.conn.Close()
 }
 
 func (o *Outbound) Close() error {
